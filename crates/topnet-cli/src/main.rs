@@ -1,9 +1,13 @@
 //! `topnet`: declare a network topology, then plan and apply it.
 
-use std::path::PathBuf;
+use std::fs;
+use std::io;
+use std::path::{Path, PathBuf};
+use std::process::ExitCode;
 
 use anyhow::{Result, bail};
 use clap::{Parser, Subcommand};
+use topnet_core::Files;
 use tracing_subscriber::EnvFilter;
 
 /// Declare service topologies once; plan and apply them to your hosts.
@@ -52,41 +56,110 @@ enum Command {
     Status,
 }
 
-fn main() -> Result<()> {
+impl Command {
+    fn name(&self) -> &'static str {
+        match self {
+            Self::Validate => "validate",
+            Self::Render => "render",
+            Self::Plan => "plan",
+            Self::Apply { .. } => "apply",
+            Self::Destroy { .. } => "destroy",
+            Self::Doctor => "doctor",
+            Self::Status => "status",
+        }
+    }
+}
+
+/// Reads config files from the local filesystem.
+struct OsFiles;
+
+impl Files for OsFiles {
+    fn read_to_string(&self, path: &Path) -> io::Result<String> {
+        fs::read_to_string(path)
+    }
+
+    fn list_dir(&self, dir: &Path) -> io::Result<Vec<PathBuf>> {
+        let dir = if dir.as_os_str().is_empty() {
+            Path::new(".")
+        } else {
+            dir
+        };
+        let mut files = Vec::new();
+        for entry in fs::read_dir(dir)? {
+            let path = entry?.path();
+            if path.is_file() {
+                files.push(path);
+            }
+        }
+        Ok(files)
+    }
+}
+
+fn main() -> Result<ExitCode> {
     tracing_subscriber::fmt()
         .with_env_filter(
             EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("topnet=info")),
         )
-        .with_writer(std::io::stderr)
+        .with_writer(io::stderr)
         .init();
 
     let cli = Cli::parse();
-    tracing::debug!(
-        config = %cli.config.display(),
-        schema = topnet_core::SCHEMA_VERSION,
-        "starting"
-    );
+    match cli.command {
+        Command::Validate => Ok(validate(&cli.config)),
+        other => bail!("`topnet {}` is not implemented yet", other.name()),
+    }
+}
 
-    let name = match cli.command {
-        Command::Validate => "validate",
-        Command::Render => "render",
-        Command::Plan => "plan",
-        Command::Apply { .. } => "apply",
-        Command::Destroy { .. } => "destroy",
-        Command::Doctor => "doctor",
-        Command::Status => "status",
+fn validate(config: &Path) -> ExitCode {
+    let loaded = topnet_core::load(config, &OsFiles);
+    for diagnostic in &loaded.diagnostics {
+        eprintln!("{diagnostic}");
+    }
+    let warnings = match loaded.warnings() {
+        0 => String::new(),
+        n => format!(" ({})", count(n, "warning")),
     };
-    bail!("`topnet {name}` is not implemented yet")
+    match &loaded.estate {
+        Some(estate) => {
+            println!(
+                "ok: {}, {}, {}, {}{warnings}",
+                count(estate.hosts.len(), "host"),
+                count(estate.projects.len(), "project"),
+                count(estate.service_count(), "service"),
+                count(estate.route_count(), "route"),
+            );
+            ExitCode::SUCCESS
+        }
+        None => {
+            eprintln!("failed: {}{warnings}", count(loaded.errors(), "error"));
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn count(n: usize, noun: &str) -> String {
+    if n == 1 {
+        format!("1 {noun}")
+    } else {
+        format!("{n} {noun}s")
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use clap::CommandFactory;
 
-    use super::Cli;
+    use super::{Cli, count};
 
     #[test]
     fn cli_definition_is_valid() {
         Cli::command().debug_assert();
+    }
+
+    #[test]
+    fn counts_are_pluralised() {
+        assert_eq!(count(1, "host"), "1 host");
+        assert_eq!(count(0, "route"), "0 routes");
+        assert_eq!(count(3, "project"), "3 projects");
     }
 }

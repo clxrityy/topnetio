@@ -23,12 +23,10 @@ jobs:
         with:
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
-      - run: cargo fmt --all -- --check
-      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
-      - run: cargo test --workspace --locked
-      - run: cargo doc --workspace --no-deps --locked --document-private-items
-        env:
-          RUSTDOCFLAGS: -D warnings
+      - run: make fmt-check
+      - run: make clippy
+      - run: make test
+      - run: make doc
 
   deny:
     runs-on: ubuntu-latest
@@ -42,18 +40,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - run: shellcheck scripts/*.sh
-      - name: Build landing page image
-        run: docker build -t topnetio-site site
-      - name: Build docs image
-        run: docker build -f docs.Dockerfile -t topnetio-docs .
+      - run: make shellcheck
+      - name: Build landing page and docs images
+        run: make images
       - name: Smoke-test both images
-        run: |
-          set -eu
-          docker run -d --rm --name site -p 127.0.0.1:18080:8080 topnetio-site
-          docker run -d --rm --name docs -p 127.0.0.1:18081:8080 topnetio-docs
-          trap 'docker stop site docs >/dev/null 2>&1 || true' EXIT
-          sleep 2
-          curl -fsS http://127.0.0.1:18080/ | grep -q '<h1>topnetio</h1>'
-          curl -fsS http://127.0.0.1:18081/ | grep -q 'topnet_core'
-          curl -fsS http://127.0.0.1:18081/topnet_core/index.html >/dev/null
+        run: make smoke

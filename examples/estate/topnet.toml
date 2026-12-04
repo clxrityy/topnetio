@@ -1,0 +1,21 @@
+# Example estate: one VPS hosting several projects behind a Cloudflare Tunnel.
+#
+# Copy this directory to a private repo and replace the placeholder values.
+# Check it with:  topnet -c examples/estate/topnet.toml validate
+
+version = 1
+include = ["projects/*.toml"]
+
+[hosts.vps1]
+ssh = "deploy@vps1"          # resolved through ~/.ssh/config
+root = "/opt/topnetio"
+
+[secrets]
+provider = "1password"
+
+# One tunnel per host. Hostnames in any zone of this Cloudflare account can be routed.
+[ingress.public]
+provider = "cloudflare-tunnel"
+host = "vps1"
+account_id = "0123456789abcdef0123456789abcdef"   # placeholder
+api_token = "op://topnetio/cloudflare/api-token"
