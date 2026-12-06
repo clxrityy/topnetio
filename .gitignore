@@ -1,7 +1,11 @@
 .DS_Store
 .idea/
 /target/
-/.topnet/
+# render writes .topnet/out under the current directory, wherever that is
+.topnet/
+# never commit a private signing key (see packaging/README.md)
+*.key
 .env
 .env.*
 !.env.example
+packaging/bin/
