@@ -1,0 +1,5 @@
+Types: deb
+URIs: https://pkg.topnetio.com/deb
+Suites: stable
+Components: main
+Signed-By: /etc/apt/keyrings/topnet.asc

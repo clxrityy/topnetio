@@ -1,0 +1,105 @@
+# Builds .rpm and .deb packages from a release's Linux binaries, attaches them
+# to the GitHub Release, and publishes them to the dnf/apt repository at
+# pkg.topnetio.com. Called by release.yml (dist's post-announce job), so the
+# GitHub Release already exists.
+#
+# Secrets (see packaging/README.md):
+#   PKG_GPG_PRIVATE_KEY, PKG_GPG_PASSPHRASE   signing key; without it the packages
+#                                             are attached unsigned and the repo is
+#                                             not updated
+#   R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY,
+#   R2_ENDPOINT                               the Cloudflare R2 bucket behind
+#                                             pkg.topnetio.com
+# Variables: R2_BUCKET
+name: Linux packages
+
+on:
+  workflow_call:
+    inputs:
+      plan:
+        description: dist's release manifest (JSON)
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  packages:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    # One repository update at a time.
+    concurrency:
+      group: pkg-repo
+      cancel-in-progress: false
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ fromJson(inputs.plan).announcement_tag }}
+      PRERELEASE: ${{ fromJson(inputs.plan).announcement_is_prerelease }}
+      HAS_SIGNING_KEY: ${{ secrets.PKG_GPG_PRIVATE_KEY != '' }}
+      HAS_BUCKET: ${{ secrets.R2_ACCESS_KEY_ID != '' && vars.R2_BUCKET != '' }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Fetch the release binaries
+        run: sh scripts/fetch-release-bins.sh "$TAG" target/pkg/bin
+
+      - name: Build .rpm and .deb
+        run: sh scripts/package-linux.sh "${TAG#v}" target/pkg/bin target/pkg/out
+
+      - name: Import the signing key
+        id: gpg
+        if: env.HAS_SIGNING_KEY == 'true'
+        env:
+          PKG_GPG_PRIVATE_KEY: ${{ secrets.PKG_GPG_PRIVATE_KEY }}
+          PKG_GPG_PASSPHRASE: ${{ secrets.PKG_GPG_PASSPHRASE }}
+        run: |
+          umask 077
+          mkdir -p ~/.gnupg
+          printf '%s' "$PKG_GPG_PASSPHRASE" > ~/.gnupg/passphrase
+          printf 'batch\npinentry-mode loopback\npassphrase-file %s/.gnupg/passphrase\n' "$HOME" > ~/.gnupg/gpg.conf
+          printf '%s\n' "$PKG_GPG_PRIVATE_KEY" | gpg --import
+          key=$(gpg --list-secret-keys --with-colons | awk -F: '/^fpr:/ { print $10; exit }')
+          echo "key=$key" >> "$GITHUB_OUTPUT"
+
+      - name: Sign the .rpm files
+        if: env.HAS_SIGNING_KEY == 'true'
+        env:
+          KEY: ${{ steps.gpg.outputs.key }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends rpm
+          # Ubuntu's rpm macros don't point at the gpg on PATH.
+          rpmsign --define "__gpg $(command -v gpg)" --define "_gpg_name $KEY" \
+            --addsign target/pkg/out/*.rpm
+
+      - name: Attach the packages to the release
+        run: gh release upload "$TAG" target/pkg/out/*.rpm target/pkg/out/*.deb --clobber
+
+      - name: Publish to pkg.topnetio.com
+        if: env.HAS_SIGNING_KEY == 'true' && env.HAS_BUCKET == 'true' && env.PRERELEASE != 'true'
+        env:
+          PKG_GPG_KEY_ID: ${{ steps.gpg.outputs.key }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+          BUCKET: s3://${{ vars.R2_BUCKET }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends createrepo-c apt-utils
+          mkdir -p target/pkg/repo
+          aws s3 sync "$BUCKET" target/pkg/repo --endpoint-url "$R2_ENDPOINT" --only-show-errors
+          sh scripts/publish-pkg-repo.sh target/pkg/repo target/pkg/out
+          # Packages first, then the metadata that points at them, so clients
+          # never see an index that names a missing file.
+          aws s3 sync target/pkg/repo "$BUCKET" --endpoint-url "$R2_ENDPOINT" --only-show-errors \
+            --exclude '*' --include '*.rpm' --include '*.deb'
+          aws s3 sync target/pkg/repo "$BUCKET" --endpoint-url "$R2_ENDPOINT" --only-show-errors
+
+      - name: Explain a skipped publish
+        if: env.HAS_SIGNING_KEY != 'true' || env.HAS_BUCKET != 'true'
+        run: echo "::warning::pkg.topnetio.com was not updated; set the signing key and R2 secrets (packaging/README.md)"

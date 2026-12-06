@@ -1,0 +1,40 @@
+[workspace]
+members = ["cargo:."]
+
+# Config for `dist`, which builds the release binaries, the GitHub Release
+# and the curl installer when a `v*` tag is pushed (release-plz pushes it).
+# After changing this file, run `dist generate` to update release.yml.
+[dist]
+# The preferred dist version to use in CI (Cargo.toml SemVer syntax)
+cargo-dist-version = "0.34.0"
+# CI backends to support
+ci = "github"
+# The installers to generate for each app
+installers = ["shell"]
+# Static musl binaries run on any Linux distribution, and are what the
+# .rpm/.deb packages and the container image are built from.
+targets = ["aarch64-apple-darwin", "x86_64-apple-darwin", "aarch64-unknown-linux-musl", "x86_64-unknown-linux-musl"]
+# Where the curl installer puts `topnet`: XDG's bin dir, else ~/.local/bin
+install-path = ["$XDG_BIN_HOME/", "$XDG_DATA_HOME/../bin", "~/.local/bin"]
+# Where to host releases
+hosting = "github"
+# Whether to install an updater program
+install-updater = false
+# dist 0.34.0's template writes `uses: $/.github/workflows/<job>.yml` for
+# custom jobs, which GitHub rejects; release.yml is fixed by hand to `./`.
+# The pull_request trigger also gets a `paths:` filter by hand.
+# Run `make release-yml` instead of `dist generate`: it reapplies both.
+allow-dirty = ["ci"]
+# Run the plan on pull requests that change the release setup
+pr-run-mode = "plan"
+# After the GitHub Release exists: build .rpm/.deb and publish them to
+# pkg.topnetio.com, and push the container image to GHCR.
+post-announce-jobs = ["./linux-packages", "./image"]
+
+[dist.github-custom-runners]
+# Build arm64 Linux natively instead of cross-compiling.
+aarch64-unknown-linux-musl = "ubuntu-24.04-arm"
+
+[dist.github-custom-job-permissions]
+linux-packages = { contents = "write" }
+image = { contents = "read", packages = "write" }
