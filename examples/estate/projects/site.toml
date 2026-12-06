@@ -1,0 +1,19 @@
+# A website built from git: a landing page at the apex (www redirects to it) and
+# its API docs on a subdomain.
+project = "site"
+host = "vps1"
+
+[services.web]
+build = { git = "https://github.com/example/site.git", ref = "main", context = "web" }
+ports = { http = { port = 8080, scheme = "http" } }
+health = { path = "/health", port = "http" }
+routes = [
+  { hostname = "example.com" },
+  { hostname = "www.example.com", redirect = "https://example.com" },
+]
+
+[services.docs]
+build = { git = "https://github.com/example/site.git", ref = "main", dockerfile = "docs.Dockerfile" }
+ports = { http = { port = 8080, scheme = "http" } }
+health = { path = "/health", port = "http" }
+routes = [{ hostname = "docs.example.com" }]

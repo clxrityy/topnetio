@@ -22,15 +22,22 @@ confidence-threshold = 0.9
 # reqwest, rustls); don't warn while some of those licenses are still unused.
 unused-allowed-license = "allow"
 
+# Our own crates are GPL; the allowlist above is for dependencies.
+exceptions = [
+    { crate = "topnet", allow = ["GPL-3.0-or-later"] },
+    { crate = "topnet-core", allow = ["GPL-3.0-or-later"] },
+    { crate = "topnet-secrets", allow = ["GPL-3.0-or-later"] },
+    { crate = "topnet-providers", allow = ["GPL-3.0-or-later"] },
+]
+
 [licenses.private]
 ignore = true
 
 [bans]
 multiple-versions = "warn"
-# Transitive duplicates we can't fix: the ecosystem is mid-migration (syn 2 -> 3,
-# windows-sys 0.61 -> 0.101). Drop each entry once the lockfile has one version.
+# Transitive duplicates we can't fix: the ecosystem is mid-migration
+# (windows-sys 0.61 -> 0.101). Drop each entry once the lockfile has one version.
 skip = [
-    { crate = "syn@2", reason = "tracing-attributes is still on syn 2" },
     { crate = "windows-sys@0.61", reason = "nu-ansi-term (tracing-subscriber) is on 0.61" },
     { crate = "windows-link@0.2", reason = "pulled in by windows-sys 0.61" },
 ]

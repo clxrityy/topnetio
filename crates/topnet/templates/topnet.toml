@@ -1,0 +1,25 @@
+# A topnet estate: the hosts you deploy to, and how the public reaches them.
+# Projects live in projects/*.toml. Check everything with:  topnet validate
+# The format is documented at https://docs.topnetio.com (module topnet_core::raw).
+
+version = 1
+include = ["projects/*.toml"]
+
+# A machine reached over SSH. `ssh` is anything `ssh` accepts, including a
+# Host alias from ~/.ssh/config.
+[hosts.vps1]
+ssh = "deploy@your-server.example.com"
+# root = "/opt/topnetio"     # where topnet keeps its files on the host
+
+# Where secret references (`op://vault/item/field`) are resolved at apply time.
+[secrets]
+provider = "1password"
+
+# How the public reaches vps1. cloudflared dials out to Cloudflare, so the
+# host needs no open ports besides SSH. Any hostname in a zone of this
+# Cloudflare account can be routed.
+[ingress.public]
+provider = "cloudflare-tunnel"
+host = "vps1"
+account_id = "00000000000000000000000000000000"   # your Cloudflare account ID
+api_token = "op://Private/cloudflare/api-token"   # needs Tunnel and DNS edit rights

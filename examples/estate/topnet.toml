@@ -1,13 +1,14 @@
 # Example estate: one VPS hosting several projects behind a Cloudflare Tunnel.
 #
-# Copy this directory to a private repo and replace the placeholder values.
+# Every name, domain and ID here is a placeholder. Copy this directory to a
+# private repo and replace them with your own.
 # Check it with:  topnet -c examples/estate/topnet.toml validate
 
 version = 1
 include = ["projects/*.toml"]
 
 [hosts.vps1]
-ssh = "deploy@vps1"          # resolved through ~/.ssh/config
+ssh = "deploy@vps1.example.com"   # or a Host alias from ~/.ssh/config
 root = "/opt/topnetio"
 
 [secrets]
@@ -18,4 +19,4 @@ provider = "1password"
 provider = "cloudflare-tunnel"
 host = "vps1"
 account_id = "0123456789abcdef0123456789abcdef"   # placeholder
-api_token = "op://topnetio/cloudflare/api-token"
+api_token = "op://infra/cloudflare/api-token"

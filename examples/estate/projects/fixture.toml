@@ -7,18 +7,20 @@ host = "vps1"
 image = "docker.io/traefik/whoami:v1.10"
 command = ["--port", "8080"]
 ports = { http = { port = 8080, scheme = "http" } }
-routes = [{ hostname = "fixture.topnetio.com" }]
+routes = [{ hostname = "fixture.example.com" }]
 connects = ["cache.redis"]
 env = { CACHE_URL = "${cache.redis.url}" }
-secrets = { FIXTURE_SECRET = "op://topnetio/fixture/secret" }
+secrets = { FIXTURE_SECRET = "op://infra/fixture/secret" }
 
 [services.echo]
 image = "docker.io/jmalloc/echo-server:v0.3.7"
 ports = { http = { port = 8080, scheme = "http" } }
-routes = [{ hostname = "fixture.topnetio.com", path = "/ws" }]
+routes = [{ hostname = "fixture.example.com", path = "/ws" }]
 
 # Private: no routes, reachable only by services that list it in `connects`.
 [services.cache]
 image = "docker.io/library/redis:7-alpine"
 ports = { redis = { port = 6379, scheme = "redis" } }
 volumes = { data = "/data" }
+# The redis entrypoint fixes /data ownership, then drops to the redis user.
+capabilities = ["CHOWN", "SETGID", "SETUID"]

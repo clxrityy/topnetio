@@ -91,3 +91,66 @@ fn reports_a_missing_root_config() {
         "stderr:\n{stderr}"
     );
 }
+
+#[test]
+fn init_writes_a_valid_estate_and_never_overwrites() {
+    let dir = TempDir::new("init");
+    let estate = dir.0.join("estate");
+    let init = || {
+        Command::new(env!("CARGO_BIN_EXE_topnet"))
+            .arg("init")
+            .arg(&estate)
+            .output()
+            .expect("run topnet init")
+    };
+
+    let out = init();
+    assert!(out.status.success(), "{}", text(&out.stderr));
+    assert!(
+        text(&out.stdout).contains("created"),
+        "{}",
+        text(&out.stdout)
+    );
+
+    let out = topnet(&estate.join("topnet.toml"));
+    assert!(out.status.success(), "{}", text(&out.stderr));
+    assert_eq!(
+        text(&out.stdout),
+        "ok: 1 host, 1 project, 2 services, 1 route\n"
+    );
+
+    let out = init();
+    assert!(!out.status.success());
+    assert!(
+        text(&out.stderr).contains("not overwriting"),
+        "{}",
+        text(&out.stderr)
+    );
+}
+
+#[test]
+fn unfinished_commands_exit_with_2() {
+    for command in ["plan", "apply", "destroy", "doctor", "status"] {
+        let out = Command::new(env!("CARGO_BIN_EXE_topnet"))
+            .arg(command)
+            .output()
+            .expect("run topnet");
+        assert_eq!(out.status.code(), Some(2), "{command}");
+        let stderr = text(&out.stderr);
+        assert!(stderr.contains("not available yet"), "{command}: {stderr}");
+        assert!(
+            stderr.contains(&format!("`topnet {command}`")),
+            "{command}: {stderr}"
+        );
+    }
+}
+
+#[test]
+fn prints_shell_completions() {
+    let out = Command::new(env!("CARGO_BIN_EXE_topnet"))
+        .args(["completions", "bash"])
+        .output()
+        .expect("run topnet completions");
+    assert!(out.status.success(), "{}", text(&out.stderr));
+    assert!(text(&out.stdout).contains("topnet"));
+}

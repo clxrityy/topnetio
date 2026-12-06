@@ -1,0 +1,22 @@
+# A project: services that are deployed together on one host.
+
+project = "hello"
+host = "vps1"
+
+# A public service: traffic for hello.example.com reaches port 8080.
+[services.web]
+image = "docker.io/traefik/whoami:v1.10"
+command = ["--port", "8080"]
+ports = { http = { port = 8080, scheme = "http" } }
+routes = [{ hostname = "hello.example.com" }]
+health = { path = "/health", port = "http" }
+connects = ["cache.redis"]                     # may reach cache's redis port
+env = { CACHE_URL = "${cache.redis.url}" }     # resolves to redis://hello--cache:6379
+# secrets = { API_KEY = "op://Private/hello/api-key" }
+
+# A private service: no routes, reachable only by services that connect to it.
+[services.cache]
+image = "docker.io/library/redis:7-alpine"
+ports = { redis = { port = 6379, scheme = "redis" } }
+volumes = { data = "/data" }
+capabilities = ["CHOWN", "SETGID", "SETUID"]  # redis drops to its own user

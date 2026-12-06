@@ -1,0 +1,36 @@
+[package]
+name = "topnet"
+description = "Declare services, routes and private edges once; render and apply them to your VPS as Docker Compose behind a Cloudflare Tunnel."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+homepage.workspace = true
+documentation.workspace = true
+license.workspace = true
+keywords.workspace = true
+categories.workspace = true
+readme = "../../README.md"
+exclude = ["tests/"]
+default-run = "topnet"
+
+[[bin]]
+name = "topnet"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+clap.workspace = true
+clap_complete.workspace = true
+clap_mangen.workspace = true
+topnet-core.workspace = true
+tracing-subscriber.workspace = true
+
+[lints]
+workspace = true
+
+# `cargo binstall topnet` downloads the dist release archive.
+[package.metadata.binstall]
+pkg-url = "{ repo }/releases/download/v{ version }/{ name }-{ target }{ archive-suffix }"
+bin-dir = "{ name }-{ target }/{ bin }{ binary-ext }"
+pkg-fmt = "txz"
