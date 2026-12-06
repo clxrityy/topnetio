@@ -1,16 +1,17 @@
 //! `${service.port.field}` references inside env values.
 //!
 //! A reference names a port of a service in the same project and one of three
-//! fields:
+//! fields. Services are reached by their alias `<project>--<service>`, which is
+//! unique across the estate; the bare service name is not, because routed
+//! services from every project share the tunnel's network.
 //!
-//! | Field  | Resolves to              | Example (`nats.client`, scheme `nats`, port 4222) |
-//! |--------|--------------------------|---------------------------------------------------|
-//! | `url`  | `{scheme}://{svc}:{port}` | `nats://nats:4222`                                |
-//! | `host` | `{svc}`                  | `nats`                                            |
-//! | `port` | `{port}`                 | `4222`                                            |
+//! | Field  | Resolves to                          | Example (project `app`, `nats.client`, scheme `nats`, port 4222) |
+//! |--------|--------------------------------------|------------------------------------------------------------------|
+//! | `url`  | `{scheme}://{project}--{svc}:{port}` | `nats://app--nats:4222`                                          |
+//! | `host` | `{project}--{svc}`                   | `app--nats`                                                      |
+//! | `port` | `{port}`                             | `4222`                                                           |
 //!
-//! Services reach each other by their compose service name on the project's
-//! private network. Write `$$` for a literal `$`; any other `$` is an error.
+//! Write `$$` for a literal `$`; any other `$` is an error.
 
 use std::fmt;
 
@@ -37,9 +38,9 @@ pub struct Reference {
 /// The part of a service address a reference resolves to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Field {
-    /// `{scheme}://{service}:{port}`.
+    /// `{scheme}://{project}--{service}:{port}`.
     Url,
-    /// The service name, used as its hostname.
+    /// The service's alias, `<project>--<service>`, used as its hostname.
     Host,
     /// The port number.
     Port,

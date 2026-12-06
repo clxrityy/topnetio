@@ -1,5 +1,6 @@
 [package]
 name = "topnet-secrets"
+description = "Secret resolvers for topnet: 1Password through the op CLI, and an in-memory fake."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -7,9 +8,24 @@ repository.workspace = true
 homepage.workspace = true
 documentation.workspace = true
 license.workspace = true
-publish = false
+keywords.workspace = true
+categories.workspace = true
+readme = "README.md"
+exclude = ["tests/"]
+
+[features]
+default = ["onepassword"]
+## 1Password through the `op` CLI.
+onepassword = ["dep:zeroize"]
+## An in-memory resolver for tests.
+fake = []
 
 [dependencies]
+topnet-core.workspace = true
+zeroize = { workspace = true, optional = true }
 
 [lints]
 workspace = true
+
+[package.metadata.docs.rs]
+all-features = true

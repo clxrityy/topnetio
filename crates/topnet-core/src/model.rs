@@ -8,16 +8,20 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
-pub use crate::raw::{IngressProvider, SecretsProvider};
 use crate::secret_ref::SecretRef;
 
+/// Provider settings: the keys of a `[secrets]` or `[ingress.*]` table other
+/// than the ones topnet itself reads.
+pub type Settings = toml::Table;
+
 /// Everything topnetio manages: hosts, ingress and projects.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub struct Estate {
     /// The estate root file this was loaded from.
     pub root: PathBuf,
-    /// The secrets manager, if any secrets are used.
-    pub secrets: Option<SecretsProvider>,
+    /// The secrets manager, if one is configured.
+    pub secrets: Option<SecretsConfig>,
     /// Hosts keyed by name.
     pub hosts: BTreeMap<String, Host>,
     /// Ingress keyed by name.
@@ -49,6 +53,7 @@ impl Estate {
 
 /// A machine reached over SSH.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Host {
     /// Host name.
     pub name: String,
@@ -58,23 +63,36 @@ pub struct Host {
     pub root: String,
 }
 
+/// The configured secrets manager.
+#[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
+pub struct SecretsConfig {
+    /// The registered provider name, such as `1password`.
+    pub provider: String,
+    /// The provider's settings, already checked by the provider.
+    pub settings: Settings,
+}
+
 /// A public entry point for one host.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub struct Ingress {
     /// Ingress name.
     pub name: String,
-    /// The provider.
-    pub provider: IngressProvider,
+    /// The registered provider name, such as `cloudflare-tunnel`.
+    pub provider: String,
     /// The host it serves.
     pub host: String,
-    /// Cloudflare account ID.
-    pub account_id: String,
-    /// Reference to the Cloudflare API token.
-    pub api_token: SecretRef,
+    /// The provider's settings, already checked by the provider.
+    pub settings: Settings,
+    /// Secret references among the settings, keyed by setting name. Apply
+    /// resolves these before calling the provider.
+    pub secrets: BTreeMap<String, SecretRef>,
 }
 
 /// A deployable group of services on one host.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Project {
     /// Project name.
     pub name: String,
@@ -88,6 +106,7 @@ pub struct Project {
 
 /// One container.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Service {
     /// Service name.
     pub name: String,
@@ -109,10 +128,31 @@ pub struct Service {
     pub volumes: BTreeMap<String, String>,
     /// HTTP health check, if any.
     pub health: Option<Health>,
+    /// Whether a private service may reach the internet.
+    pub egress: bool,
+    /// Linux capabilities added back after dropping all, sorted.
+    pub capabilities: Vec<String>,
+}
+
+impl Service {
+    /// Whether any route sends traffic to this service (redirects do not).
+    pub fn is_public(&self) -> bool {
+        self.routes
+            .iter()
+            .any(|r| matches!(r.target, RouteTarget::Port { .. }))
+    }
+}
+
+/// The hostname a service is reached by, on every network it joins:
+/// `<project>--<service>`. Validation forbids `--` inside names, so it is
+/// unique across the estate, unlike the bare service name.
+pub fn service_alias(project: &str, service: &str) -> String {
+    format!("{project}--{service}")
 }
 
 /// Where a service's image comes from.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Source {
     /// A fully qualified registry image.
     Image(String),
@@ -138,6 +178,7 @@ pub enum Source {
 
 /// A port a service listens on.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Port {
     /// Container port number.
     pub number: u16,
@@ -154,6 +195,7 @@ impl Port {
 
 /// A public hostname (and optional path prefix) served by a service.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Route {
     /// Public hostname.
     pub hostname: String,
@@ -165,6 +207,7 @@ pub struct Route {
 
 /// Where a route sends traffic.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum RouteTarget {
     /// One of the service's `http` or `https` ports.
     Port {
@@ -181,6 +224,7 @@ pub enum RouteTarget {
 
 /// Permission for a service to reach another service's port.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+#[non_exhaustive]
 pub struct Connect {
     /// The target service.
     pub service: String,
@@ -190,6 +234,7 @@ pub struct Connect {
 
 /// An HTTP health check.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Health {
     /// Request path.
     pub path: String,

@@ -1,0 +1,40 @@
+{
+  "records": [
+    {
+      "comment": "topnet:vps1",
+      "hostname": "app.example.com",
+      "proxied": true,
+      "type": "CNAME"
+    },
+    {
+      "comment": "topnet:vps1",
+      "hostname": "docs.example.com",
+      "proxied": true,
+      "type": "CNAME"
+    },
+    {
+      "comment": "topnet:vps1",
+      "hostname": "example.com",
+      "proxied": true,
+      "type": "CNAME"
+    },
+    {
+      "comment": "topnet:vps1",
+      "hostname": "fixture.example.com",
+      "proxied": true,
+      "type": "CNAME"
+    },
+    {
+      "comment": "topnet:vps1",
+      "hostname": "rt.app.example.com",
+      "proxied": true,
+      "type": "CNAME"
+    },
+    {
+      "comment": "topnet:vps1",
+      "hostname": "www.example.com",
+      "proxied": true,
+      "type": "CNAME"
+    }
+  ]
+}

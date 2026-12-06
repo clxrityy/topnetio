@@ -2,7 +2,8 @@
 //!
 //! These types are the reference for `topnet.toml` (the estate root) and the
 //! project files it includes. Unknown keys are rejected, so a typo is an error
-//! rather than a silently ignored setting. Values are checked later by
+//! rather than a silently ignored setting; in `[secrets]` and `[ingress.*]`
+//! the provider rejects keys it doesn't know. Values are checked later by
 //! validation, which turns them into the resolved [`crate::model`] types.
 //!
 //! # Estate root (`topnet.toml`)
@@ -21,7 +22,7 @@
 //! provider = "cloudflare-tunnel"
 //! host = "vps1"
 //! account_id = "0123456789abcdef0123456789abcdef"
-//! api_token = "op://topnetio/cloudflare/api-token"
+//! api_token = "op://infra/cloudflare/api-token"
 //! ```
 //!
 //! # Project file
@@ -77,41 +78,37 @@ pub struct RawHost {
 }
 
 /// `[secrets]`: the secrets manager that resolves references.
+///
+/// `provider` names a registered [`SecretsProvider`](crate::provider::SecretsProvider).
+/// Every other key is that provider's setting, checked by the provider. The
+/// built-in `1password` provider takes no settings.
 #[derive(Debug, Clone, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct RawSecrets {
-    /// The secrets manager to use.
-    pub provider: SecretsProvider,
-}
-
-/// Supported secrets managers.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
-pub enum SecretsProvider {
-    /// 1Password, through the `op` CLI. References look like `op://vault/item/field`.
-    #[serde(rename = "1password")]
-    OnePassword,
+    /// The secrets manager to use, such as `1password`.
+    pub provider: String,
+    /// The provider's own settings.
+    #[serde(flatten)]
+    pub settings: toml::Table,
 }
 
 /// `[ingress.<name>]`: how a host is reached from the public internet.
+///
+/// `provider` names a registered [`IngressProvider`](crate::provider::IngressProvider)
+/// and `host` the host it serves. Every other key is that provider's setting.
+/// The built-in `cloudflare-tunnel` provider takes:
+///
+/// - `account_id`: the 32-character hex Cloudflare account ID.
+/// - `api_token`: a secret reference to a Cloudflare API token with Tunnel
+///   and DNS edit rights.
 #[derive(Debug, Clone, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct RawIngress {
-    /// The ingress provider.
-    pub provider: IngressProvider,
+    /// The ingress provider, such as `cloudflare-tunnel`.
+    pub provider: String,
     /// The host this ingress serves.
     pub host: String,
-    /// The Cloudflare account ID (32 hex characters).
-    pub account_id: String,
-    /// Secret reference to a Cloudflare API token with Tunnel and DNS edit rights.
-    pub api_token: String,
-}
-
-/// Supported ingress providers.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum IngressProvider {
-    /// Cloudflare Tunnel: `cloudflared` dials out, so the host opens no inbound ports.
-    CloudflareTunnel,
+    /// The provider's own settings.
+    #[serde(flatten)]
+    pub settings: toml::Table,
 }
 
 /// A project file: one deployable group of services on one host.
@@ -161,6 +158,17 @@ pub struct RawService {
     pub volumes: BTreeMap<String, String>,
     /// An HTTP health check.
     pub health: Option<RawHealth>,
+    /// Lets a private service reach the internet. Off by default: a service
+    /// without routes can only reach the services it `connects` to. Routed
+    /// services always have internet access through the tunnel's network.
+    #[serde(default)]
+    pub egress: bool,
+    /// Linux capabilities to add back, such as `CHOWN` or `SETUID`. Every
+    /// container starts with all capabilities dropped; list only what the image
+    /// needs (many official images need `CHOWN`, `SETUID` and `SETGID` to switch
+    /// to an unprivileged user).
+    #[serde(default)]
+    pub capabilities: Vec<String>,
 }
 
 /// `build = { ... }`: where the image source comes from.

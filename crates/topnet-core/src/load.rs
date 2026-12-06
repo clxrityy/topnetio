@@ -11,6 +11,7 @@ use serde::de::DeserializeOwned;
 
 use crate::diag::Diagnostic;
 use crate::model::Estate;
+use crate::provider::Registry;
 use crate::raw::{RawEstate, RawProject};
 use crate::validate::validate;
 
@@ -87,8 +88,15 @@ impl Loaded {
     }
 }
 
-/// Loads and validates the estate whose root config is at `root`.
+/// Loads and validates the estate whose root config is at `root`, with the
+/// built-in providers ([`Registry::builtin()`]).
 pub fn load(root: &Path, files: &dyn Files) -> Loaded {
+    load_with(root, files, &Registry::builtin())
+}
+
+/// Loads and validates the estate whose root config is at `root`. Provider
+/// names in `[secrets]` and `[ingress.*]` are looked up in `registry`.
+pub fn load_with(root: &Path, files: &dyn Files, registry: &Registry) -> Loaded {
     let mut diagnostics = Vec::new();
     let Some(raw) = parse_file::<RawEstate>(root, files, &mut diagnostics) else {
         return Loaded {
@@ -106,7 +114,7 @@ pub fn load(root: &Path, files: &dyn Files) -> Loaded {
         })
         .collect();
 
-    let estate = validate(root, raw, projects, &mut diagnostics);
+    let estate = validate(root, raw, projects, registry, &mut diagnostics);
     let estate = estate.filter(|_| !diagnostics.iter().any(Diagnostic::is_error));
     Loaded {
         estate,

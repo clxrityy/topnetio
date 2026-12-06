@@ -12,10 +12,11 @@ use crate::SCHEMA_VERSION;
 use crate::diag::Diagnostic;
 use crate::interpolate::{self, Field, Segment};
 use crate::model::{
-    Connect, Estate, Health, Host, Ingress, Port, Project, Route, RouteTarget, Service, Source,
+    Connect, Estate, Health, Host, Ingress, Port, Project, Route, RouteTarget, SecretsConfig,
+    Service, Source, service_alias,
 };
-use crate::raw::{RawBuild, RawEstate, RawProject, RawService};
-use crate::secret_ref::SecretRef;
+use crate::provider::{Check, Registry, SecretsProvider, check_secret_ref};
+use crate::raw::{RawBuild, RawEstate, RawProject, RawSecrets, RawService};
 
 const DEFAULT_HOST_ROOT: &str = "/opt/topnetio";
 
@@ -33,6 +34,57 @@ const SECRET_WORDS: &[&str] = &[
     "PRIVATE",
 ];
 
+/// Linux capabilities a service may add back, without the `CAP_` prefix.
+const CAPABILITIES: &[&str] = &[
+    "AUDIT_CONTROL",
+    "AUDIT_READ",
+    "AUDIT_WRITE",
+    "BLOCK_SUSPEND",
+    "BPF",
+    "CHECKPOINT_RESTORE",
+    "CHOWN",
+    "DAC_OVERRIDE",
+    "DAC_READ_SEARCH",
+    "FOWNER",
+    "FSETID",
+    "IPC_LOCK",
+    "IPC_OWNER",
+    "KILL",
+    "LEASE",
+    "LINUX_IMMUTABLE",
+    "MAC_ADMIN",
+    "MAC_OVERRIDE",
+    "MKNOD",
+    "NET_ADMIN",
+    "NET_BIND_SERVICE",
+    "NET_BROADCAST",
+    "NET_RAW",
+    "PERFMON",
+    "SETFCAP",
+    "SETGID",
+    "SETPCAP",
+    "SETUID",
+    "SYSLOG",
+    "SYS_ADMIN",
+    "SYS_BOOT",
+    "SYS_CHROOT",
+    "SYS_MODULE",
+    "SYS_NICE",
+    "SYS_PACCT",
+    "SYS_PTRACE",
+    "SYS_RAWIO",
+    "SYS_RESOURCE",
+    "SYS_TIME",
+    "SYS_TTY_CONFIG",
+    "WAKE_ALARM",
+];
+
+/// Capabilities that let a container affect the host or other containers.
+const DANGEROUS_CAPABILITIES: &[&str] = &["NET_ADMIN", "SYS_ADMIN", "SYS_MODULE", "SYS_PTRACE"];
+
+/// The longest DNS label; `<project>--<service>` aliases must fit in one.
+const MAX_ALIAS_LEN: usize = 63;
+
 /// Validates a parsed estate and its projects, appending diagnostics.
 ///
 /// Returns an estate even when errors were reported; [`crate::load()`] drops it
@@ -41,9 +93,14 @@ pub(crate) fn validate(
     root: &Path,
     raw: RawEstate,
     projects: Vec<(PathBuf, RawProject)>,
+    registry: &Registry,
     diags: &mut Vec<Diagnostic>,
 ) -> Option<Estate> {
-    let mut v = Validator { diags };
+    let mut v = Validator {
+        diags,
+        registry,
+        secrets: None,
+    };
 
     if raw.version != SCHEMA_VERSION {
         v.error(
@@ -60,6 +117,8 @@ pub(crate) fn validate(
     }
 
     let hosts = v.hosts(root, raw.hosts);
+    let secrets_declared = raw.secrets.is_some();
+    let secrets = raw.secrets.and_then(|s| v.secrets(root, s));
     let mut uses_secrets = false;
     let (ingress, ingress_hosts) = v.ingress(root, raw.ingress, &hosts, &mut uses_secrets);
 
@@ -101,20 +160,24 @@ pub(crate) fn validate(
         out.insert(project.name.clone(), project);
     }
 
-    if uses_secrets && raw.secrets.is_none() {
+    if uses_secrets && !secrets_declared {
+        let help = match registry.secrets_names().next() {
+            Some(name) => format!("add `[secrets]` with `provider = \"{name}\"`"),
+            None => "add `[secrets]` with a `provider`".to_owned(),
+        };
         v.diags.push(
             Diagnostic::error(
                 root,
                 "secrets",
                 "secret references are used, but no secrets provider is configured",
             )
-            .with_help("add `[secrets]` with `provider = \"1password\"`"),
+            .with_help(help),
         );
     }
 
     Some(Estate {
         root: root.to_path_buf(),
-        secrets: raw.secrets.map(|s| s.provider),
+        secrets,
         hosts,
         ingress,
         projects: out,
@@ -123,6 +186,9 @@ pub(crate) fn validate(
 
 struct Validator<'a> {
     diags: &'a mut Vec<Diagnostic>,
+    registry: &'a Registry,
+    /// The configured secrets provider, once `[secrets]` is checked.
+    secrets: Option<&'a dyn SecretsProvider>,
 }
 
 /// A service after its own fields are checked, before cross-service checks.
@@ -186,6 +252,31 @@ impl Validator<'_> {
         hosts
     }
 
+    /// Checks `[secrets]` and remembers its provider for checking references.
+    fn secrets(&mut self, root: &Path, raw: RawSecrets) -> Option<SecretsConfig> {
+        let registry = self.registry;
+        let Some(provider) = registry.secrets(&raw.provider) else {
+            let names: Vec<String> = registry.secrets_names().map(str::to_owned).collect();
+            self.error(
+                root,
+                "secrets.provider",
+                format!(
+                    "unknown secrets provider `{}` ({})",
+                    raw.provider,
+                    known(names.iter())
+                ),
+            );
+            return None;
+        };
+        let mut check = Check::new(root, "secrets", self.diags, None);
+        provider.check_settings(&raw.settings, &mut check);
+        self.secrets = Some(provider);
+        Some(SecretsConfig {
+            provider: raw.provider,
+            settings: raw.settings,
+        })
+    }
+
     fn ingress(
         &mut self,
         root: &Path,
@@ -218,31 +309,33 @@ impl Validator<'_> {
             } else {
                 by_host.insert(ing.host.clone(), name.clone());
             }
-            if !(ing.account_id.len() == 32
-                && ing.account_id.chars().all(|c| c.is_ascii_hexdigit()))
-            {
+            let Some(provider) = self.registry.ingress(&ing.provider) else {
+                let names: Vec<String> = self.registry.ingress_names().map(str::to_owned).collect();
                 self.error(
                     root,
-                    format!("{key}.account_id"),
-                    "must be the 32-character hex Cloudflare account ID",
+                    format!("{key}.provider"),
+                    format!(
+                        "unknown ingress provider `{}` ({})",
+                        ing.provider,
+                        known(names.iter())
+                    ),
                 );
-            }
-            *uses_secrets = true;
-            match ing.api_token.parse::<SecretRef>() {
-                Ok(api_token) => {
-                    ingress.insert(
-                        name.clone(),
-                        Ingress {
-                            name,
-                            provider: ing.provider,
-                            host: ing.host,
-                            account_id: ing.account_id,
-                            api_token,
-                        },
-                    );
-                }
-                Err(m) => self.error(root, format!("{key}.api_token"), m),
-            }
+                continue;
+            };
+            let mut check = Check::new(root, &key, self.diags, self.secrets);
+            provider.check_settings(&ing.settings, &mut check);
+            let refs = check.into_refs();
+            *uses_secrets |= !refs.is_empty();
+            ingress.insert(
+                name.clone(),
+                Ingress {
+                    name,
+                    provider: ing.provider,
+                    host: ing.host,
+                    settings: ing.settings,
+                    secrets: refs,
+                },
+            );
         }
         (ingress, by_host.into_keys().collect())
     }
@@ -315,6 +408,15 @@ impl Validator<'_> {
         let key = format!("services.{name}");
         if let Err(m) = check_name(&name) {
             self.error(file, &key, m);
+        } else if service_alias(project, &name).len() > MAX_ALIAS_LEN {
+            self.error(
+                file,
+                &key,
+                format!(
+                    "`{}` is longer than {MAX_ALIAS_LEN} characters; shorten the project or service name",
+                    service_alias(project, &name)
+                ),
+            );
         }
         let RawService {
             image,
@@ -327,6 +429,8 @@ impl Validator<'_> {
             secrets: raw_secrets,
             volumes,
             health,
+            egress,
+            capabilities,
         } = raw;
 
         let source = match (image, build) {
@@ -423,12 +527,25 @@ impl Validator<'_> {
                     format!("`{var}` is also set in `env`; each variable comes from one place"),
                 );
             }
-            match reference.parse::<SecretRef>() {
+            match check_secret_ref(self.secrets, &reference) {
                 Ok(r) => {
                     secrets.insert(var, r);
                 }
                 Err(m) => self.error(file, &skey, m),
             }
+        }
+
+        let capabilities = self.capabilities(file, &key, capabilities);
+        if egress
+            && routes
+                .iter()
+                .any(|r| matches!(r.target, RouteTarget::Port { .. }))
+        {
+            self.warn(
+                file,
+                format!("{key}.egress"),
+                "has no effect: routed services already reach the internet through the tunnel's network",
+            );
         }
 
         Pending {
@@ -444,10 +561,53 @@ impl Validator<'_> {
                 secrets,
                 volumes,
                 health,
+                egress,
+                capabilities,
             },
             connects,
             env,
         }
+    }
+
+    fn capabilities(&mut self, file: &Path, key: &str, raw: Vec<String>) -> Vec<String> {
+        let mut out = BTreeSet::new();
+        for (i, cap) in raw.into_iter().enumerate() {
+            let ckey = format!("{key}.capabilities[{i}]");
+            if cap == "ALL" {
+                self.error(
+                    file,
+                    &ckey,
+                    "`ALL` would undo dropping capabilities; list the ones the image needs",
+                );
+            } else if let Some(bare) = cap.strip_prefix("CAP_") {
+                self.error_help(
+                    file,
+                    &ckey,
+                    "write capabilities without the `CAP_` prefix",
+                    format!("write `{bare}`"),
+                );
+            } else if !CAPABILITIES.contains(&cap.as_str()) {
+                self.error(
+                    file,
+                    &ckey,
+                    format!(
+                        "`{cap}` is not a Linux capability, such as `CHOWN` or `NET_BIND_SERVICE`"
+                    ),
+                );
+            } else {
+                if DANGEROUS_CAPABILITIES.contains(&cap.as_str()) {
+                    self.warn(
+                        file,
+                        &ckey,
+                        format!("`{cap}` lets the container affect the host or other containers"),
+                    );
+                }
+                if !out.insert(cap.clone()) {
+                    self.warn(file, &ckey, format!("`{cap}` is listed more than once"));
+                }
+            }
+        }
+        out.into_iter().collect()
     }
 
     fn image(&mut self, file: &Path, key: &str, image: &str) {
@@ -843,7 +1003,15 @@ impl Validator<'_> {
                     file,
                     &ekey,
                     "looks like a secret but has a literal value (not shown)",
-                    format!("move it to `[services.{name}.secrets]` as an `op://` reference"),
+                    match self.secrets {
+                        Some(p) => format!(
+                            "move it to `[services.{name}.secrets]` as a `{}://` reference",
+                            p.scheme()
+                        ),
+                        None => {
+                            format!("move it to `[services.{name}.secrets]` as a secret reference")
+                        }
+                    },
                 );
                 continue;
             }
@@ -893,12 +1061,12 @@ impl Validator<'_> {
                     );
                     continue;
                 }
+                let host = service_alias(project, &reference.service);
                 match reference.field {
-                    Field::Url => resolved.push_str(&format!(
-                        "{}://{}:{}",
-                        port.scheme, reference.service, port.number
-                    )),
-                    Field::Host => resolved.push_str(&reference.service),
+                    Field::Url => {
+                        resolved.push_str(&format!("{}://{host}:{}", port.scheme, port.number));
+                    }
+                    Field::Host => resolved.push_str(&host),
                     Field::Port => resolved.push_str(&port.number.to_string()),
                 }
             }
@@ -1081,8 +1249,8 @@ volumes = { data = "/data" }
         assert_eq!(estate.hosts["vps1"].root, "/opt/topnetio");
 
         let web = &estate.projects["demo"].services["web"];
-        assert_eq!(web.env["CACHE_URL"], "redis://cache:6379");
-        assert_eq!(web.env["CACHE_HOST"], "cache");
+        assert_eq!(web.env["CACHE_URL"], "redis://demo--cache:6379");
+        assert_eq!(web.env["CACHE_HOST"], "demo--cache");
         assert_eq!(web.env["PORT"], "8080");
         assert_eq!(web.env["PRICE"], "$5");
         assert_eq!(web.secrets["API_TOKEN"].as_str(), "op://vault/demo/token");
@@ -1340,6 +1508,55 @@ volumes = { data = "/data" }
     }
 
     #[test]
+    fn checks_capabilities() {
+        let project = r#"
+project = "caps"
+host = "vps1"
+
+[services.cache]
+image = "docker.io/library/redis:7-alpine"
+capabilities = ["SETUID", "CHOWN", "SETGID", "SETUID"]
+"#;
+        let loaded = run(&[("caps.toml", project)]);
+        assert_warning(&loaded, "`SETUID` is listed more than once");
+        let estate = loaded.estate.expect("warnings only");
+        assert_eq!(
+            estate.projects["caps"].services["cache"].capabilities,
+            ["CHOWN", "SETGID", "SETUID"]
+        );
+
+        let bad = project.replace(
+            r#"["SETUID", "CHOWN", "SETGID", "SETUID"]"#,
+            r#"["ALL", "CAP_CHOWN", "FLY", "SYS_ADMIN"]"#,
+        );
+        let loaded = run(&[("caps.toml", &bad)]);
+        assert_error(&loaded, "capabilities[0]: `ALL` would undo");
+        assert_error(
+            &loaded,
+            "capabilities[1]: write capabilities without the `CAP_` prefix",
+        );
+        assert_error(&loaded, "capabilities[2]: `FLY` is not a Linux capability");
+        assert_warning(&loaded, "capabilities[3]: `SYS_ADMIN` lets the container");
+    }
+
+    #[test]
+    fn warns_that_egress_on_a_routed_service_does_nothing() {
+        let project = DEMO.replace("[services.web]\n", "[services.web]\negress = true\n");
+        let loaded = run(&[("demo.toml", &project)]);
+        assert_warning(&loaded, "services.web.egress: has no effect");
+    }
+
+    #[test]
+    fn rejects_an_alias_longer_than_a_dns_label() {
+        let long = "a".repeat(40);
+        let project = format!(
+            "project = \"{long}\"\nhost = \"vps1\"\n\n[services.{long}]\nimage = \"docker.io/library/redis:7\"\n"
+        );
+        let loaded = run(&[("long.toml", &project)]);
+        assert_error(&loaded, "is longer than 63 characters");
+    }
+
+    #[test]
     fn rejects_bad_ports_volumes_and_health() {
         let project = DEMO
             .replace(
@@ -1357,5 +1574,122 @@ volumes = { data = "/data" }
         assert_error(&loaded, "volumes.data: must be an absolute path");
         assert_error(&loaded, "health.path: must start with `/`");
         assert_error(&loaded, "health.port: unknown port `nope`");
+    }
+
+    #[test]
+    fn rejects_unknown_providers_and_lists_the_known_ones() {
+        let estate = ESTATE
+            .replace("provider = \"1password\"", "provider = \"vault\"")
+            .replace("provider = \"cloudflare-tunnel\"", "provider = \"caddy\"");
+        let loaded = run_with(&estate, &[("demo.toml", DEMO)]);
+        assert_error(
+            &loaded,
+            "secrets.provider: unknown secrets provider `vault` (known: `1password`)",
+        );
+        assert_error(
+            &loaded,
+            "ingress.public.provider: unknown ingress provider `caddy` (known: `cloudflare-tunnel`)",
+        );
+        // An unknown provider is not also reported as a missing one.
+        assert!(
+            !output(&loaded).contains("no secrets provider is configured"),
+            "{}",
+            output(&loaded)
+        );
+    }
+
+    #[test]
+    fn rejects_references_the_secrets_provider_cannot_read() {
+        let project = DEMO.replace("op://vault/demo/token", "vault://kv/demo#token");
+        assert_error(
+            &run(&[("demo.toml", &project)]),
+            "secrets.API_TOKEN: `vault://` references can't be resolved: the `1password` secrets provider reads `op://` references",
+        );
+    }
+
+    #[test]
+    fn cloudflare_tunnel_checks_its_settings() {
+        let estate = ESTATE.replace(
+            "account_id = \"0123456789abcdef0123456789abcdef\"",
+            "account_id = \"nope\"\nzone = \"example.com\"",
+        );
+        let loaded = run_with(&estate, &[("demo.toml", DEMO)]);
+        assert_error(&loaded, "ingress.public: unknown field `zone`");
+
+        let estate = ESTATE.replace(
+            "account_id = \"0123456789abcdef0123456789abcdef\"",
+            "account_id = \"nope\"",
+        );
+        let loaded = run_with(&estate, &[("demo.toml", DEMO)]);
+        assert_error(
+            &loaded,
+            "ingress.public.account_id: must be the 32-character hex",
+        );
+
+        let estate = ESTATE.replace("api_token = \"op://vault/cloudflare/token\"", "");
+        let loaded = run_with(&estate, &[("demo.toml", DEMO)]);
+        assert_error(&loaded, "ingress.public: missing field `api_token`");
+
+        let estate = ESTATE.replace("op://vault/cloudflare/token", "hunter2");
+        let loaded = run_with(&estate, &[("demo.toml", DEMO)]);
+        assert_error(
+            &loaded,
+            "ingress.public.api_token: expected a 1Password reference",
+        );
+        assert!(!output(&loaded).contains("hunter2"));
+    }
+
+    #[test]
+    fn records_ingress_settings_and_secrets() {
+        use crate::provider::cloudflare_tunnel::CloudflareTunnelSettings;
+
+        let loaded = run(&[("demo.toml", DEMO)]);
+        let estate = loaded.estate.expect("valid");
+        let ingress = &estate.ingress["public"];
+        assert_eq!(ingress.provider, "cloudflare-tunnel");
+        assert_eq!(
+            ingress.secrets["api_token"].as_str(),
+            "op://vault/cloudflare/token"
+        );
+        let settings = CloudflareTunnelSettings::from_ingress(ingress).expect("cloudflare");
+        assert_eq!(settings.account_id, "0123456789abcdef0123456789abcdef");
+        assert_eq!(settings.api_token.scheme(), "op");
+        assert_eq!(estate.secrets.expect("configured").provider, "1password");
+    }
+
+    #[test]
+    fn a_registered_secrets_provider_is_used() {
+        use crate::provider::{Registry, SecretsProvider};
+
+        struct Env;
+        impl SecretsProvider for Env {
+            fn name(&self) -> &str {
+                "env"
+            }
+            fn scheme(&self) -> &str {
+                "env"
+            }
+            fn example(&self) -> &str {
+                "env://NAME"
+            }
+        }
+
+        let estate = ESTATE
+            .replace(
+                "provider = \"1password\"",
+                "provider = \"env\"\nprefix = \"X\"",
+            )
+            .replace("op://vault/cloudflare/token", "env://CF_TOKEN");
+        let project = DEMO.replace("op://vault/demo/token", "env://DEMO_TOKEN");
+        let files = MemFiles::new()
+            .with("estate/topnet.toml", estate)
+            .with("estate/projects/demo.toml", project);
+        let registry = Registry::builtin().with_secrets(Env);
+        let loaded = crate::load::load_with(Path::new("estate/topnet.toml"), &files, &registry);
+        // `Env` takes no settings, so `prefix` is the only problem.
+        assert_eq!(
+            output(&loaded),
+            "error: estate/topnet.toml: secrets.prefix: unknown setting; the `env` provider takes none"
+        );
     }
 }

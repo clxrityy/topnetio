@@ -1,0 +1,9 @@
+{
+  "redirects": [
+    {
+      "hostname": "www.example.com",
+      "status": 301,
+      "to": "https://example.com"
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "ingress": [
+    {
+      "hostname": "app.example.com",
+      "service": "http://app--app:8001"
+    },
+    {
+      "hostname": "docs.example.com",
+      "service": "http://site--docs:8080"
+    },
+    {
+      "hostname": "example.com",
+      "service": "http://site--web:8080"
+    },
+    {
+      "hostname": "fixture.example.com",
+      "path": "^/ws(/|$)",
+      "service": "http://fixture--echo:8080"
+    },
+    {
+      "hostname": "fixture.example.com",
+      "service": "http://fixture--whoami:8080"
+    },
+    {
+      "hostname": "rt.app.example.com",
+      "service": "http://app--realtime:8081"
+    },
+    {
+      "service": "http_status:404"
+    }
+  ]
+}
