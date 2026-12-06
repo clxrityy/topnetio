@@ -11,14 +11,41 @@
     h1 { font-size: 2.5rem; margin-bottom: 0.25rem; }
     p.lead { font-size: 1.15rem; opacity: 0.8; margin-top: 0; }
     a { color: inherit; }
+    h2 { font-size: 1.1rem; margin-top: 2.5rem; }
+    pre { padding: 0.75rem 1rem; border-radius: 0.4rem; overflow-x: auto;
+          background: color-mix(in srgb, currentColor 8%, transparent); }
+    code { font-size: 0.9rem; }
+    .note { font-size: 0.9rem; opacity: 0.75; }
   </style>
 </head>
 <body>
   <main>
     <h1>topnetio</h1>
     <p class="lead">Declare a network topology once, then plan and apply it to your hosts.</p>
-    <p>Work in progress. <a href="https://docs.topnetio.com">API docs</a> ·
+    <p>Early preview: <code>validate</code> and <code>render</code> work, <code>plan</code> and <code>apply</code> are next.
+       <a href="https://docs.topnetio.com">API docs</a> ·
        <a href="https://github.com/clxrityy/topnetio">Source</a></p>
+
+    <h2>Install</h2>
+    <p>macOS and Linux:</p>
+    <pre><code>curl -fsSL https://topnetio.com/install.sh | sh</code></pre>
+    <p>Fedora 41 and later (on dnf4 systems such as RHEL, use <code>sudo dnf config-manager --add-repo</code> with the same URL):</p>
+    <pre><code>sudo dnf config-manager addrepo --from-repofile=https://pkg.topnetio.com/rpm/topnet.repo
+sudo dnf install topnet</code></pre>
+    <p>Debian and Ubuntu:</p>
+    <pre><code>sudo curl -fsSLo /etc/apt/keyrings/topnet.asc https://pkg.topnetio.com/topnet.asc
+sudo curl -fsSLo /etc/apt/sources.list.d/topnet.sources https://pkg.topnetio.com/deb/topnet.sources
+sudo apt update &amp;&amp; sudo apt install topnet</code></pre>
+    <p>With Rust, or in a container:</p>
+    <pre><code>cargo binstall topnet     # or: cargo install topnet
+docker run --rm -v "$PWD:/estate" ghcr.io/clxrityy/topnet validate</code></pre>
+
+    <h2>Start</h2>
+    <pre><code>topnet init my-estate
+topnet -c my-estate/topnet.toml validate
+topnet -c my-estate/topnet.toml render</code></pre>
+    <p class="note">GPL-3.0-or-later. The <code>topnet-core</code>, <code>topnet-secrets</code> and
+       <code>topnet-providers</code> crates let you build your own tooling on the same model.</p>
   </main>
 </body>
 </html>

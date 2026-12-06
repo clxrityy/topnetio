@@ -5,7 +5,7 @@ COPY Cargo.toml Cargo.lock rust-toolchain.toml ./
 COPY crates ./crates
 COPY scripts/docs-index.sh ./scripts/docs-index.sh
 ENV RUSTDOCFLAGS="-D warnings"
-RUN cargo doc --workspace --no-deps --locked --document-private-items \
+RUN cargo doc --workspace --all-features --no-deps --locked --document-private-items \
     && sh scripts/docs-index.sh target/doc
 
 FROM docker.io/nginxinc/nginx-unprivileged:stable-alpine

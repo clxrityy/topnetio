@@ -34,6 +34,8 @@ for port in "$site_port" "$docs_port"; do
 done
 
 curl -fsS "http://127.0.0.1:$site_port/" | grep -q '<h1>topnetio</h1>'
+curl -fsS -o /dev/null -w '%{http_code} %{redirect_url}\n' "http://127.0.0.1:$site_port/install.sh" \
+  | grep -qx '302 https://github.com/clxrityy/topnetio/releases/latest/download/topnet-installer.sh'
 curl -fsS "http://127.0.0.1:$docs_port/" | grep -q 'topnet_core'
 curl -fsS "http://127.0.0.1:$docs_port/topnet_core/index.html" >/dev/null
 echo "smoke: ok"
