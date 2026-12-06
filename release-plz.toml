@@ -1,0 +1,34 @@
+# release-plz: on every push to master it opens (or updates) a release PR that
+# bumps the workspace version and the changelog. Merging that PR publishes the
+# crates to crates.io and pushes the tag `v<version>`, which starts release.yml
+# (dist): binaries, GitHub Release, curl installer, .rpm/.deb and the image.
+[workspace]
+# Publish only when a release PR merges, never on an ordinary push to master.
+release_always = false
+# Every crate shares the workspace version, so release them together.
+# dist makes the GitHub Release; release-plz only tags.
+git_release_enable = false
+git_tag_enable = false
+changelog_update = false
+pr_labels = ["release"]
+
+[[package]]
+name = "topnet"
+version_group = "topnet"
+git_tag_enable = true
+git_tag_name = "v{{ version }}"
+changelog_update = true
+changelog_path = "./CHANGELOG.md"
+changelog_include = ["topnet-core", "topnet-secrets", "topnet-providers"]
+
+[[package]]
+name = "topnet-core"
+version_group = "topnet"
+
+[[package]]
+name = "topnet-secrets"
+version_group = "topnet"
+
+[[package]]
+name = "topnet-providers"
+version_group = "topnet"
