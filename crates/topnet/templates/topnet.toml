@@ -1,6 +1,6 @@
 # A topnet estate: the hosts you deploy to, and how the public reaches them.
 # Projects live in projects/*.toml. Check everything with:  topnet validate
-# The format is documented at https://docs.topnetio.com (module topnet_core::raw).
+# The format is documented at https://docs.topnetio.com/configuration.html
 
 version = 1
 include = ["projects/*.toml"]
