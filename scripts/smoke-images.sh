@@ -1,5 +1,5 @@
 #!/bin/sh
-# Smoke-test the landing page and docs images: run both, fetch a page from each.
+# Smoke-test the landing page and docs images: run both, fetch pages from each.
 # Usage: scripts/smoke-images.sh [site-image] [docs-image]
 # Env: DOCKER (default docker), SITE_PORT (18080), DOCS_PORT (18081).
 set -eu
@@ -36,6 +36,8 @@ done
 curl -fsS "http://127.0.0.1:$site_port/" | grep -q '<h1>topnetio</h1>'
 curl -fsS -o /dev/null -w '%{http_code} %{redirect_url}\n' "http://127.0.0.1:$site_port/install.sh" \
   | grep -qx '302 https://github.com/clxrityy/topnetio/releases/latest/download/topnet-installer.sh'
-curl -fsS "http://127.0.0.1:$docs_port/" | grep -q 'topnet_core'
-curl -fsS "http://127.0.0.1:$docs_port/topnet_core/index.html" >/dev/null
+curl -fsS "http://127.0.0.1:$docs_port/" | grep -q '<title>Introduction - topnetio'
+curl -fsS "http://127.0.0.1:$docs_port/configuration.html" >/dev/null
+curl -fsS "http://127.0.0.1:$docs_port/api/" | grep -q 'topnet_core'
+curl -fsS "http://127.0.0.1:$docs_port/api/topnet_core/index.html" >/dev/null
 echo "smoke: ok"
