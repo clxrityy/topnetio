@@ -50,23 +50,23 @@ enum Command {
         #[arg(long, default_value = ".topnet/out")]
         out: PathBuf,
     },
-    /// Show what `apply` would change. Read-only.
+    /// Show what `apply` would change. Read-only. (Not available yet.)
     Plan,
-    /// Apply the plan to hosts and providers.
+    /// Apply the plan to hosts and providers. (Not available yet.)
     Apply {
         /// Skip the confirmation prompt.
         #[arg(long)]
         auto_approve: bool,
     },
-    /// Remove a project's stack, routes and DNS records.
+    /// Remove a project's stack, routes and DNS records. (Not available yet.)
     Destroy {
         /// Also delete the project's volumes.
         #[arg(long)]
         volumes: bool,
     },
-    /// Check local tools, credentials and hosts. Changes nothing.
+    /// Check local tools, credentials and hosts. Changes nothing. (Not available yet.)
     Doctor,
-    /// Show what is running on each host.
+    /// Show what is running on each host. (Not available yet.)
     Status,
     /// Print a shell completion script, e.g. `topnet completions zsh > _topnet`.
     Completions {
