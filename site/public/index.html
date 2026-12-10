@@ -1,35 +1,77 @@
 <!doctype html>
 <html lang="en">
+
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>topnetio</title>
   <meta name="description" content="Declare a network topology once, then plan and apply it to your hosts.">
   <style>
-    :root { color-scheme: light dark; font-family: system-ui, sans-serif; }
-    body { max-width: 40rem; margin: 15vh auto; padding: 0 1.5rem; line-height: 1.6; }
-    h1 { font-size: 2.5rem; margin-bottom: 0.25rem; }
-    p.lead { font-size: 1.15rem; opacity: 0.8; margin-top: 0; }
-    a { color: inherit; }
-    h2 { font-size: 1.1rem; margin-top: 2.5rem; }
-    pre { padding: 0.75rem 1rem; border-radius: 0.4rem; overflow-x: auto;
-          background: color-mix(in srgb, currentColor 8%, transparent); }
-    code { font-size: 0.9rem; }
-    .note { font-size: 0.9rem; opacity: 0.75; }
+    :root {
+      color-scheme: light dark;
+      font-family: system-ui, sans-serif;
+    }
+
+    body {
+      max-width: 40rem;
+      margin: 15vh auto;
+      padding: 0 1.5rem;
+      line-height: 1.6;
+    }
+
+    h1 {
+      font-size: 2.5rem;
+      margin-bottom: 0.25rem;
+    }
+
+    p.lead {
+      font-size: 1.15rem;
+      opacity: 0.8;
+      margin-top: 0;
+    }
+
+    a {
+      color: inherit;
+    }
+
+    h2 {
+      font-size: 1.1rem;
+      margin-top: 2.5rem;
+    }
+
+    pre {
+      padding: 0.75rem 1rem;
+      border-radius: 0.4rem;
+      overflow-x: auto;
+      background: color-mix(in srgb, currentColor 8%, transparent);
+    }
+
+    code {
+      font-size: 0.9rem;
+    }
+
+    .note {
+      font-size: 0.9rem;
+      opacity: 0.75;
+    }
   </style>
 </head>
+
 <body>
   <main>
     <h1>topnetio</h1>
     <p class="lead">Declare a network topology once, then plan and apply it to your hosts.</p>
-    <p>Early preview: <code>validate</code> and <code>render</code> work, <code>plan</code> and <code>apply</code> are next.
-       <a href="https://docs.topnetio.com">API docs</a> ·
-       <a href="https://github.com/clxrityy/topnetio">Source</a></p>
+    <p>Early preview: <code>validate</code> and <code>render</code> work, <code>plan</code> and <code>apply</code> are
+      next.
+      <a href="https://docs.topnetio.com">API docs</a> ·
+      <a href="https://github.com/clxrityy/topnetio">Source</a>
+    </p>
 
     <h2>Install</h2>
     <p>macOS and Linux:</p>
     <pre><code>curl -fsSL https://topnetio.com/install.sh | sh</code></pre>
-    <p>Fedora 41 and later (on dnf4 systems such as RHEL, use <code>sudo dnf config-manager --add-repo</code> with the same URL):</p>
+    <p>Fedora 41 and later (on dnf4 systems such as RHEL, use <code>sudo dnf config-manager --add-repo</code> with the
+      same URL):</p>
     <pre><code>sudo dnf config-manager addrepo --from-repofile=https://pkg.topnetio.com/rpm/topnet.repo
 sudo dnf install topnet</code></pre>
     <p>Debian and Ubuntu:</p>
@@ -45,7 +87,9 @@ docker run --rm -v "$PWD:/estate" ghcr.io/clxrityy/topnet validate</code></pre>
 topnet -c my-estate/topnet.toml validate
 topnet -c my-estate/topnet.toml render</code></pre>
     <p class="note">GPL-3.0-or-later. The <code>topnet-core</code>, <code>topnet-secrets</code> and
-       <code>topnet-providers</code> crates let you build your own tooling on the same model.</p>
+      <code>topnet-providers</code> crates let you build your own tooling on the same model.
+    </p>
   </main>
 </body>
+
 </html>
