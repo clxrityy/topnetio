@@ -1,5 +1,6 @@
 #!/bin/sh
-# Write an index.html for a `cargo doc` output directory. Stable rustdoc has no
+# Write an index.html for a `cargo doc` output directory (served at
+# docs.topnetio.com/api/). Stable rustdoc has no
 # workspace index page, so this lists every documented crate.
 # Usage: scripts/docs-index.sh target/doc
 set -eu
@@ -34,7 +35,7 @@ HTML
   done
   cat <<'HTML'
   </ul>
-  <p><a href="https://topnetio.com">topnetio.com</a></p>
+  <p><a href="../">The topnetio guide</a> · <a href="https://topnetio.com">topnetio.com</a></p>
 </body>
 </html>
 HTML
