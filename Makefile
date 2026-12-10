@@ -18,7 +18,7 @@ LOCKED := --locked
 .PHONY: help build release run install validate render compose-config golden \
         fmt fmt-check clippy test doc doc-open deny shellcheck package features \
         check ci images image-site image-docs smoke release-yml packages \
-        serve-site serve-docs clean
+        serve-site serve-docs site-dev book book-serve clean
 
 help: ## List the targets
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) \
@@ -74,6 +74,14 @@ doc: ## Build the API docs plus the crate index page into target/doc
 doc-open: doc ## Build the API docs and open the index
 	@open $(DOC_DIR)/index.html 2>/dev/null || xdg-open $(DOC_DIR)/index.html
 
+book: ## Build the guide in docs/ into target/book (needs mdbook)
+	@command -v mdbook >/dev/null || { echo "mdbook not found: cargo install --locked mdbook" >&2; exit 1; }
+	mdbook build docs
+
+book-serve: ## Preview the guide with live reload on http://127.0.0.1:3000 (needs mdbook)
+	@command -v mdbook >/dev/null || { echo "mdbook not found: cargo install --locked mdbook" >&2; exit 1; }
+	mdbook serve docs --open
+
 deny: ## Check licenses, advisories and sources (needs cargo-deny)
 	@command -v cargo-deny >/dev/null || { echo "cargo-deny not found: cargo install --locked cargo-deny" >&2; exit 1; }
 	$(CARGO) deny check
@@ -108,6 +116,12 @@ smoke: ## Run both images and check they serve pages (build them first)
 
 serve-site: image-site ## Serve the landing page on http://127.0.0.1:8080
 	$(DOCKER) run --rm -p 127.0.0.1:8080:8080 $(SITE_IMAGE)
+
+site-dev: ## Serve site/public live (edit, then refresh) on http://127.0.0.1:8080, with production headers
+	$(DOCKER) run --rm -p 127.0.0.1:8080:8080 \
+	  -v "$(CURDIR)/site/public:/usr/share/nginx/html:ro" \
+	  -v "$(CURDIR)/site/nginx.conf:/etc/nginx/conf.d/default.conf:ro" \
+	  docker.io/nginxinc/nginx-unprivileged:stable-alpine
 
 serve-docs: image-docs ## Serve the docs image on http://127.0.0.1:8081
 	$(DOCKER) run --rm -p 127.0.0.1:8081:8080 $(DOCS_IMAGE)
