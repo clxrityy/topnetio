@@ -1,0 +1,18 @@
+# The topnetio guide, served at docs.topnetio.com (the Rust API docs go under /api/).
+# Build: make book    Live preview: make book-serve
+[book]
+title = "topnetio"
+description = "Declare a network topology once, then plan and apply it to your hosts."
+language = "en"
+# The pages sit directly in docs/, so links from GitHub stay short (docs/install.md).
+src = "."
+
+[build]
+build-dir = "../target/book"
+create-missing = false
+
+[output.html]
+git-repository-url = "https://github.com/clxrityy/topnetio"
+edit-url-template = "https://github.com/clxrityy/topnetio/edit/master/docs/{path}"
+site-url = "/"
+no-section-label = true
