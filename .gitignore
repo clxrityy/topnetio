@@ -3,7 +3,7 @@
 /target/
 # render writes .topnet/out under the current directory, wherever that is
 .topnet/
-# never commit a private signing key (see packaging/README.md)
+# never commit a private signing key
 *.key
 .env
 .env.*
