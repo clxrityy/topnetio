@@ -3,7 +3,7 @@
 # pkg.topnetio.com. Called by release.yml (dist's post-announce job), so the
 # GitHub Release already exists.
 #
-# Secrets (see packaging/README.md):
+# Secrets:
 #   PKG_GPG_PRIVATE_KEY, PKG_GPG_PASSPHRASE   signing key; without it the packages
 #                                             are attached unsigned and the repo is
 #                                             not updated
@@ -102,4 +102,4 @@ jobs:
 
       - name: Explain a skipped publish
         if: env.HAS_SIGNING_KEY != 'true' || env.HAS_BUCKET != 'true'
-        run: echo "::warning::pkg.topnetio.com was not updated; set the signing key and R2 secrets (packaging/README.md)"
+        run: echo "::warning::pkg.topnetio.com was not updated; set the signing key and R2 secrets"

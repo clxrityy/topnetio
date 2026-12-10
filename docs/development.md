@@ -44,5 +44,7 @@ run `make golden` and review the diff before committing it.
 
 ## Releases
 
-Releases are automated. See
-[packaging/README.md](https://github.com/clxrityy/topnetio/blob/master/packaging/README.md).
+Releases are automated. Merging release-plz's release PR publishes the crates
+to crates.io and tags `v<version>`; dist then builds the GitHub Release, and
+the `linux-packages` and `image` jobs add the `.rpm`/`.deb` files and the
+container image.
