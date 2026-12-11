@@ -40,7 +40,7 @@ jobs:
       HAS_SIGNING_KEY: ${{ secrets.PKG_GPG_PRIVATE_KEY != '' }}
       HAS_BUCKET: ${{ secrets.R2_ACCESS_KEY_ID != '' && vars.R2_BUCKET != '' }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
 
