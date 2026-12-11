@@ -27,7 +27,7 @@ toml = "1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 zeroize = "1"
 clap_complete = "4.5"
-clap_mangen = "0.2"
+clap_mangen = "0.3"
 # Workspace crates: the version is what crates.io resolves; bump it with the
 # workspace version (release-plz does both).
 topnet-core = { path = "crates/topnet-core", version = "0.1.0" }
