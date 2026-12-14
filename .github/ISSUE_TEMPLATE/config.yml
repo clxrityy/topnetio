@@ -1,7 +1,7 @@
 blank_issues_enabled: true
 contact_links:
   - name: Guide
-    url: https://docs.topnetio.com
+    url: https://topnetio.com
     about: Install, getting started and configuration.
   - name: Report a security vulnerability
     url: https://github.com/clxrityy/topnetio/SECURITY.md

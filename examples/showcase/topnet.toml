@@ -1,0 +1,22 @@
+# Real projects on one VPS behind one Cloudflare Tunnel: this site, the hbd
+# Discord bot and Daily Set. The hostnames are real. The SSH target, account ID,
+# app IDs and 1Password references are placeholders.
+#
+# topnetio.com renders this estate when the site is built, so the output shown
+# on the Examples pages is always what the current compiler produces.
+
+version = 1
+include = ["projects/*.toml"]
+
+[hosts.vps1]
+ssh = "deploy@vps1.example.com"
+root = "/opt/topnetio"
+
+[secrets]
+provider = "1password"
+
+[ingress.public]
+provider = "cloudflare-tunnel"
+host = "vps1"
+account_id = "0123456789abcdef0123456789abcdef"
+api_token = "op://infra/cloudflare/api-token"

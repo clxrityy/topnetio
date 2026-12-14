@@ -8,7 +8,8 @@ OUT      ?= .topnet/out
 ARGS     ?=
 
 SITE_IMAGE ?= topnetio-site
-DOCS_IMAGE ?= topnetio-docs
+SITE_OUT   ?= target/site
+SITE_DEV   ?= topnetio-site-dev
 DOC_DIR    := target/doc
 
 # Same flags CI uses, so `make check` locally means CI's rust job will pass.
@@ -17,8 +18,8 @@ LOCKED := --locked
 .DEFAULT_GOAL := help
 .PHONY: help build release run install validate render compose-config golden \
         fmt fmt-check clippy test doc doc-open deny shellcheck package features \
-        check ci images image-site image-docs smoke release-yml packages \
-        serve-site serve-docs site-dev book book-serve clean
+        check ci image-site smoke release-yml packages \
+        site site-dev site-sync serve-site clean
 
 help: ## List the targets
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) \
@@ -68,19 +69,14 @@ test: ## Run all tests
 	$(CARGO) test --workspace --all-features $(LOCKED)
 
 doc: ## Build the API docs plus the crate index page into target/doc
-	RUSTDOCFLAGS="-D warnings" $(CARGO) doc --workspace --all-features --no-deps $(LOCKED) --document-private-items
+	RUSTDOCFLAGS="-D warnings" $(CARGO) doc --workspace --exclude topnet-site --all-features --no-deps $(LOCKED) --document-private-items
 	sh scripts/docs-index.sh $(DOC_DIR)
 
 doc-open: doc ## Build the API docs and open the index
 	@open $(DOC_DIR)/index.html 2>/dev/null || xdg-open $(DOC_DIR)/index.html
 
-book: ## Build the guide in docs/ into target/book (needs mdbook)
-	@command -v mdbook >/dev/null || { echo "mdbook not found: cargo install --locked mdbook" >&2; exit 1; }
-	mdbook build docs
-
-book-serve: ## Preview the guide with live reload on http://127.0.0.1:3000 (needs mdbook)
-	@command -v mdbook >/dev/null || { echo "mdbook not found: cargo install --locked mdbook" >&2; exit 1; }
-	mdbook serve docs --open
+site: ## Build topnetio.com from docs/ into SITE_OUT (default: target/site)
+	$(CARGO) run -q -p topnet-site $(LOCKED) -- build --out $(SITE_OUT)
 
 deny: ## Check licenses, advisories and sources (needs cargo-deny)
 	@command -v cargo-deny >/dev/null || { echo "cargo-deny not found: cargo install --locked cargo-deny" >&2; exit 1; }
@@ -99,32 +95,30 @@ features: ## Build each library feature on its own (needs cargo-hack)
 
 check: fmt-check clippy test doc ## Everything CI's rust job runs
 
-ci: check package features deny shellcheck render compose-config images smoke ## Everything CI runs (needs Docker)
+ci: check package features deny shellcheck render compose-config image-site smoke ## Everything CI runs (needs Docker)
 
 # --- images ------------------------------------------------------------------
 
-image-site: ## Build the topnetio.com landing page image
-	$(DOCKER) build -t $(SITE_IMAGE) site
+image-site: ## Build the image for topnetio.com and docs.topnetio.com
+	$(DOCKER) build -f site/Dockerfile -t $(SITE_IMAGE) .
 
-image-docs: ## Build the docs.topnetio.com image
-	$(DOCKER) build -f docs.Dockerfile -t $(DOCS_IMAGE) .
+smoke: ## Run the site image and check both hostnames (build it first)
+	DOCKER=$(DOCKER) sh scripts/smoke-images.sh $(SITE_IMAGE)
 
-images: image-site image-docs ## Build both images
-
-smoke: ## Run both images and check they serve pages (build them first)
-	DOCKER=$(DOCKER) sh scripts/smoke-images.sh $(SITE_IMAGE) $(DOCS_IMAGE)
-
-serve-site: image-site ## Serve the landing page on http://127.0.0.1:8080
+serve-site: image-site ## Serve the site image on http://127.0.0.1:8080
 	$(DOCKER) run --rm -p 127.0.0.1:8080:8080 $(SITE_IMAGE)
 
-site-dev: ## Serve site/public live (edit, then refresh) on http://127.0.0.1:8080, with production headers
-	$(DOCKER) run --rm -p 127.0.0.1:8080:8080 \
-	  -v "$(CURDIR)/site/public:/usr/share/nginx/html:ro" \
-	  -v "$(CURDIR)/site/nginx.conf:/etc/nginx/conf.d/default.conf:ro" \
-	  docker.io/nginxinc/nginx-unprivileged:stable-alpine
+# Files are copied in with `docker cp`, not bind-mounted: Docker Desktop can't
+# always share folders on external drives (/Volumes/...).
+site-dev: site ## Serve SITE_OUT on http://127.0.0.1:8080 with production headers; `make site-sync` in another terminal pushes edits
+	@$(DOCKER) rm -f $(SITE_DEV) >/dev/null 2>&1 || true
+	$(DOCKER) create --rm --name $(SITE_DEV) -p 127.0.0.1:8080:8080 docker.io/nginxinc/nginx-unprivileged:stable-alpine >/dev/null
+	$(DOCKER) cp site/nginx.conf $(SITE_DEV):/etc/nginx/conf.d/default.conf
+	$(DOCKER) cp $(SITE_OUT)/. $(SITE_DEV):/usr/share/nginx/site
+	$(DOCKER) start -a $(SITE_DEV)
 
-serve-docs: image-docs ## Serve the docs image on http://127.0.0.1:8081
-	$(DOCKER) run --rm -p 127.0.0.1:8081:8080 $(DOCS_IMAGE)
+site-sync: site ## Rebuild the site and copy it into the running `make site-dev` container
+	$(DOCKER) cp $(SITE_OUT)/. $(SITE_DEV):/usr/share/nginx/site
 
 # --- release -----------------------------------------------------------------
 

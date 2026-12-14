@@ -4,6 +4,7 @@ members = [
     "crates/topnet-secrets",
     "crates/topnet-providers",
     "crates/topnet",
+    "crates/topnet-site",
 ]
 resolver = "3"
 
@@ -14,7 +15,7 @@ rust-version = "1.99"
 license = "GPL-3.0-or-later"
 repository = "https://github.com/clxrityy/topnetio"
 homepage = "https://topnetio.com"
-documentation = "https://docs.topnetio.com"
+documentation = "https://docs.topnetio.com/api/"
 keywords = ["docker-compose", "cloudflare-tunnel", "deployment", "vps", "infrastructure"]
 categories = ["command-line-utilities", "config", "network-programming"]
 
