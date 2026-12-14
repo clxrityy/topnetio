@@ -1,0 +1,39 @@
+# set.clxrity.xyz: Daily Set, a daily card puzzle with live leaderboards.
+# Source: https://github.com/clxrityy/daily-set (deploy/topnet.toml)
+project = "daily-set"
+host = "vps1"
+
+# Private message broker with JetStream persisted to a volume.
+[services.nats]
+image = "docker.io/library/nats:2.10-alpine"
+command = ["-js", "-sd", "/data", "-m", "8222"]
+ports = { client = { port = 4222, scheme = "nats" }, monitor = { port = 8222, scheme = "http" } }
+volumes = { data = "/data" }
+
+# FastAPI backend; its image builds the frontend too.
+[services.app]
+build = { git = "https://github.com/clxrityy/daily-set.git", ref = "main" }
+ports = { http = { port = 8001, scheme = "http" } }
+health = { path = "/health", port = "http" }
+routes = [{ hostname = "set.clxrity.xyz" }]
+connects = ["nats.client"]
+volumes = { data = "/data" }
+
+[services.app.env]
+COOKIE_SECURE = "1"
+PORT = "8001"
+DATABASE_URL = "sqlite:////data/set.db"
+NATS_URL = "${nats.client.url}"
+
+[services.app.secrets]
+SESSION_SECRET = "op://infra/daily-set/session-secret"
+
+# Go WebSocket gateway bridging browsers to NATS.
+[services.realtime]
+build = { git = "https://github.com/clxrityy/daily-set.git", ref = "main", context = "realtime" }
+ports = { http = { port = 8081, scheme = "http" } }
+health = { path = "/health", port = "http" }
+routes = [{ hostname = "rt.set.clxrity.xyz" }]
+connects = ["nats.client"]
+env = { REALTIME_ADDR = ":8081", NATS_URL = "${nats.client.url}" }
+secrets = { REALTIME_JWT_SECRET = "op://infra/daily-set/realtime-jwt-secret" }

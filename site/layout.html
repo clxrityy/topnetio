@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{title}}</title>
+  <meta name="description" content="Describe the network around your projects once, in git. topnet renders and applies it to your hosts.">
+  <link rel="canonical" href="https://topnetio.com{{path}}">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <a class="skip" href="#content">Skip to content</a>
+  <header class="bar">
+    <a class="brand" href="/">{{logo}}<span>topnetio</span></a>
+    <details class="menu">
+      <summary>menu</summary>
+      <nav aria-label="Pages">{{nav}}</nav>
+    </details>
+  </header>
+  <aside class="side">
+    <a class="brand" href="/">{{logo}}<span>topnetio</span></a>
+    <nav aria-label="Pages">{{nav}}</nav>
+    <p class="out">
+      <a href="https://github.com/clxrityy/topnetio">source</a> ·
+      <a href="https://docs.topnetio.com/api/">api</a> ·
+      <a href="https://crates.io/crates/topnet">crates.io</a>
+    </p>
+  </aside>
+  <main id="content">
+{{content}}
+{{pager}}
+  </main>
+</body>
+</html>

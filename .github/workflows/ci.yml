@@ -62,7 +62,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: Render the example estate and check it with docker compose
         run: make render compose-config
-      - name: Build landing page and docs images
-        run: make images
-      - name: Smoke-test both images
+      - name: Build the site image (topnetio.com and docs.topnetio.com)
+        run: make image-site
+      - name: Smoke-test it
         run: make smoke

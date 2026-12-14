@@ -35,7 +35,7 @@ HTML
   done
   cat <<'HTML'
   </ul>
-  <p><a href="../">The topnetio guide</a> · <a href="https://topnetio.com">topnetio.com</a></p>
+  <p>The guide is at <a href="https://topnetio.com">topnetio.com</a>.</p>
 </body>
 </html>
 HTML

@@ -54,6 +54,20 @@ fn example_estate_is_valid() {
     assert!(!stderr.contains("error:"), "stderr:\n{stderr}");
 }
 
+/// The real projects shown on topnetio.com's Examples pages.
+#[test]
+fn showcase_estate_is_valid() {
+    let config = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/showcase/topnet.toml");
+    let out = topnet(&config);
+    let (stdout, stderr) = (text(&out.stdout), text(&out.stderr));
+    assert!(out.status.success(), "stderr:\n{stderr}");
+    assert!(
+        stdout.starts_with("ok: 1 host, 3 projects, 6 services, 6 routes"),
+        "stdout: {stdout}"
+    );
+    assert!(!stderr.contains("error:"), "stderr:\n{stderr}");
+}
+
 #[test]
 fn reports_file_and_key_path_and_fails() {
     let dir = TempDir::new("validate-invalid");

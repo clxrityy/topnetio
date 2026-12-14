@@ -1,0 +1,14 @@
+# topnetio.com: the site you are reading, and the Rust API docs.
+# One image serves both hostnames; nginx picks by Host header.
+project = "topnetio"
+host = "vps1"
+
+[services.web]
+build = { git = "https://github.com/clxrityy/topnetio.git", ref = "master", dockerfile = "site/Dockerfile" }
+ports = { http = { port = 8080, scheme = "http" } }
+health = { path = "/health", port = "http" }
+routes = [
+  { hostname = "topnetio.com" },
+  { hostname = "docs.topnetio.com" },
+  { hostname = "www.topnetio.com", redirect = "https://topnetio.com" },
+]

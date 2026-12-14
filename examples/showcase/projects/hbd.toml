@@ -1,0 +1,42 @@
+# hbd.clxrity.xyz: a Discord birthday bot with a web dashboard.
+# Source: https://github.com/clxrityy/clxrity.xyz/tree/hbd
+project = "hbd"
+host = "vps1"
+
+# Private Postgres: no route, reachable only by services that connect to db.pg.
+[services.db]
+image = "docker.io/library/postgres:17-alpine"
+ports = { pg = { port = 5432, scheme = "tcp" } }
+volumes = { data = "/var/lib/postgresql/data" }
+# The entrypoint fixes the data directory's owner, then drops to postgres.
+capabilities = ["CHOWN", "DAC_OVERRIDE", "FOWNER", "SETGID", "SETUID"]
+env = { POSTGRES_USER = "hbd", POSTGRES_DB = "hbd" }
+secrets = { POSTGRES_PASSWORD = "op://infra/hbd/postgres-password" }
+
+# The Next.js app: website, dashboard, Discord interactions and the daily job.
+[services.web]
+build = { git = "https://github.com/clxrityy/clxrity.xyz.git", ref = "hbd" }
+ports = { http = { port = 3000, scheme = "http" } }
+routes = [{ hostname = "hbd.clxrity.xyz" }]
+health = { path = "/api/health", port = "http" }
+connects = ["db.pg"]
+
+[services.web.env]
+PGHOST = "${db.pg.host}"
+PGPORT = "${db.pg.port}"
+PGUSER = "hbd"
+PGDATABASE = "hbd"
+AUTH_URL = "https://hbd.clxrity.xyz"
+NEXT_PUBLIC_APP_URL = "https://hbd.clxrity.xyz"
+DISCORD_APP_ID = "000000000000000000"
+DISCORD_CLIENT_ID = "000000000000000000"
+BIRTHDAY_RUN_HOUR_UTC = "0"
+SYNC_COMMANDS_ON_START = "true"
+
+[services.web.secrets]
+PGPASSWORD = "op://infra/hbd/postgres-password"
+AUTH_SECRET = "op://infra/hbd/auth-secret"
+DISCORD_PUBLIC_KEY = "op://infra/hbd/discord-public-key"
+DISCORD_CLIENT_SECRET = "op://infra/hbd/discord-client-secret"
+DISCORD_BOT_TOKEN = "op://infra/hbd/discord-bot-token"
+CRON_SECRET = "op://infra/hbd/cron-secret"
