@@ -9,7 +9,7 @@ members = [
 resolver = "3"
 
 [workspace.package]
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 rust-version = "1.99"
 license = "GPL-3.0-or-later"
@@ -31,9 +31,9 @@ clap_complete = "4.5"
 clap_mangen = "0.2"
 # Workspace crates: the version is what crates.io resolves; bump it with the
 # workspace version (release-plz does both).
-topnet-core = { path = "crates/topnet-core", version = "0.1.0" }
-topnet-providers = { path = "crates/topnet-providers", version = "0.1.0", default-features = false }
-topnet-secrets = { path = "crates/topnet-secrets", version = "0.1.0", default-features = false }
+topnet-core = { path = "crates/topnet-core", version = "0.1.1" }
+topnet-providers = { path = "crates/topnet-providers", version = "0.1.1", default-features = false }
+topnet-secrets = { path = "crates/topnet-secrets", version = "0.1.1", default-features = false }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
