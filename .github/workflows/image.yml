@@ -42,6 +42,11 @@ jobs:
 
       - id: meta
         uses: docker/metadata-action@v6
+        env:
+          # The multi-arch push is an index, and GitHub links the package to
+          # this repo from the index's org.opencontainers.image.source
+          # annotation, not from image labels.
+          DOCKER_METADATA_ANNOTATIONS_LEVELS: manifest,index
         with:
           images: ghcr.io/${{ github.repository_owner }}/topnet
           flavor: latest=false
@@ -58,3 +63,4 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          annotations: ${{ steps.meta.outputs.annotations }}

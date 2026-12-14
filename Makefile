@@ -126,12 +126,19 @@ BIN_DIR ?= target/pkg/bin
 VERSION ?= $(shell sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)
 
 release-yml: ## Regenerate dist's release.yml after editing dist-workspace.toml
-	dist generate
+	@# allow-dirty = ["ci"] makes `dist generate` skip release.yml, so drop it
+	@# for this one run and put it back even if generate fails.
+	sed -i.bak '/^allow-dirty = /d' dist-workspace.toml
+	dist generate; rc=$$?; mv dist-workspace.toml.bak dist-workspace.toml; exit $$rc
 	@# dist 0.34.0 writes `uses: $$/...` for local jobs; GitHub needs `./...`.
 	sed -i.bak 's#uses: \$$/.github/workflows/#uses: ./.github/workflows/#' .github/workflows/release.yml
 	rm -f .github/workflows/release.yml.bak
 	@# Plan on pull requests only when the release setup changes.
 	perl -0pi -e 's/^on:\n  pull_request:\n/on:\n  pull_request:\n    paths: [dist-workspace.toml, Cargo.toml, ".github\/workflows\/**"]\n/m' .github/workflows/release.yml
+	@# host uploads artifacts-dist-manifest, then downloads artifacts-* in the
+	@# same job, which can fail with "No artifacts found for ID" (v0.1.0 did).
+	@# Download only the build artifacts and copy the manifest in from disk.
+	perl -0pi -e 's/(name: "Download GitHub Artifacts"\n(?:.*\n)*?\s+pattern: )artifacts-\*/$${1}artifacts-build-*/; s/(\n( +)rm -f artifacts\/\*-dist-manifest\.json\n)/$$1$$2cp dist-manifest.json artifacts\/\n/' .github/workflows/release.yml
 	dist plan >/dev/null
 
 packages: ## Build .rpm/.deb from BIN_DIR/{amd64,arm64}/topnet into target/pkg/out

@@ -68,4 +68,8 @@ mounted, because Docker Desktop can't always share folders on external drives.
 Releases are automated. Merging release-plz's release PR publishes the crates
 to crates.io and tags `v<version>`; dist then builds the GitHub Release, and
 the `linux-packages` and `image` jobs add the `.rpm`/`.deb` files and the
-container image.
+container image, `ghcr.io/clxrityy/topnet`.
+
+GHCR creates a new package as private. After the first image push, make it
+public once on the package's page, under Package settings → Danger Zone →
+Change visibility. The API can't change it.
