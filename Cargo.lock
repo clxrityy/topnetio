@@ -491,7 +491,7 @@ checksum = "009dbb7700f11c55ef83aebbe4c0e9cf1f1ac0844bd8d6f00dc38f302026e13a"
 
 [[package]]
 name = "topnet"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "clap",
@@ -503,7 +503,7 @@ dependencies = [
 
 [[package]]
 name = "topnet-core"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -513,14 +513,14 @@ dependencies = [
 
 [[package]]
 name = "topnet-providers"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "topnet-core",
 ]
 
 [[package]]
 name = "topnet-secrets"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "topnet-core",
  "zeroize",
@@ -528,7 +528,7 @@ dependencies = [
 
 [[package]]
 name = "topnet-site"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "pulldown-cmark",
