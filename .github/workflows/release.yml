@@ -260,13 +260,14 @@ jobs:
       - name: "Download GitHub Artifacts"
         uses: actions/download-artifact@v8
         with:
-          pattern: artifacts-*
+          pattern: artifacts-build-*
           path: artifacts
           merge-multiple: true
       - name: Cleanup
         run: |
           # Remove the granular manifests
           rm -f artifacts/*-dist-manifest.json
+          cp dist-manifest.json artifacts/
       - name: Create GitHub Release
         env:
           PRERELEASE_FLAG: "${{ fromJson(steps.host.outputs.manifest).announcement_is_prerelease && '--prerelease' || '' }}"

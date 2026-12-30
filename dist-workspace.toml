@@ -22,8 +22,10 @@ hosting = "github"
 install-updater = false
 # dist 0.34.0's template writes `uses: $/.github/workflows/<job>.yml` for
 # custom jobs, which GitHub rejects; release.yml is fixed by hand to `./`.
-# The pull_request trigger also gets a `paths:` filter by hand.
-# Run `make release-yml` instead of `dist generate`: it reapplies both.
+# The pull_request trigger also gets a `paths:` filter by hand, and the host
+# job downloads only `artifacts-build-*`: it fails when it downloads the
+# manifest artifact it uploaded in the same job.
+# Run `make release-yml` instead of `dist generate`: it reapplies all three.
 allow-dirty = ["ci"]
 # Run the plan on pull requests that change the release setup
 pr-run-mode = "plan"

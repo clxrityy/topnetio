@@ -20,6 +20,14 @@ on:
         description: dist's release manifest (JSON)
         required: true
         type: string
+  # By hand, for a release that already exists: after a failed run, or once
+  # the secrets are set.
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The release's tag, e.g. v0.1.1
+        required: true
+        type: string
 
 permissions:
   contents: write
@@ -35,8 +43,8 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      TAG: ${{ fromJson(inputs.plan).announcement_tag }}
-      PRERELEASE: ${{ fromJson(inputs.plan).announcement_is_prerelease }}
+      TAG: ${{ fromJson(inputs.plan || '{}').announcement_tag || inputs.tag }}
+      PRERELEASE: ${{ fromJson(inputs.plan || '{}').announcement_is_prerelease || contains(inputs.tag, '-') }}
       HAS_SIGNING_KEY: ${{ secrets.PKG_GPG_PRIVATE_KEY != '' }}
       HAS_BUCKET: ${{ secrets.R2_ACCESS_KEY_ID != '' && vars.R2_BUCKET != '' }}
     steps:
@@ -68,13 +76,11 @@ jobs:
       - name: Sign the .rpm files
         if: env.HAS_SIGNING_KEY == 'true'
         env:
-          KEY: ${{ steps.gpg.outputs.key }}
+          PKG_GPG_KEY_ID: ${{ steps.gpg.outputs.key }}
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends rpm
-          # Ubuntu's rpm macros don't point at the gpg on PATH.
-          rpmsign --define "__gpg $(command -v gpg)" --define "_gpg_name $KEY" \
-            --addsign target/pkg/out/*.rpm
+          sh scripts/sign-rpms.sh target/pkg/out/*.rpm
 
       - name: Attach the packages to the release
         run: gh release upload "$TAG" target/pkg/out/*.rpm target/pkg/out/*.deb --clobber
@@ -86,6 +92,10 @@ jobs:
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
           AWS_DEFAULT_REGION: auto
+          # Newer AWS CLIs add checksums to every upload by default, in a form that
+          # Cloudflare doesn't document R2 as accepting.
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
           R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
           BUCKET: s3://${{ vars.R2_BUCKET }}
         run: |
@@ -95,10 +105,12 @@ jobs:
           aws s3 sync "$BUCKET" target/pkg/repo --endpoint-url "$R2_ENDPOINT" --only-show-errors
           sh scripts/publish-pkg-repo.sh target/pkg/repo target/pkg/out
           # Packages first, then the metadata that points at them, so clients
-          # never see an index that names a missing file.
+          # never see an index that names a missing file. Cloudflare would cache
+          # the .gz indexes, and apt rejects an old index next to a new InRelease.
           aws s3 sync target/pkg/repo "$BUCKET" --endpoint-url "$R2_ENDPOINT" --only-show-errors \
             --exclude '*' --include '*.rpm' --include '*.deb'
-          aws s3 sync target/pkg/repo "$BUCKET" --endpoint-url "$R2_ENDPOINT" --only-show-errors
+          aws s3 sync target/pkg/repo "$BUCKET" --endpoint-url "$R2_ENDPOINT" --only-show-errors \
+            --cache-control no-cache
 
       - name: Explain a skipped publish
         if: env.HAS_SIGNING_KEY != 'true' || env.HAS_BUCKET != 'true'

@@ -1,7 +1,8 @@
 # Using the crates
 
 `topnet` is built from library crates that you can use to build your own
-tooling on the same model. They will be on crates.io with the first release.
+tooling on the same model. They are on
+[crates.io](https://crates.io/crates/topnet-core).
 
 | Crate | What it does |
 | --- | --- |

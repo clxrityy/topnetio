@@ -18,7 +18,7 @@ LOCKED := --locked
 .DEFAULT_GOAL := help
 .PHONY: help build release run install validate render compose-config golden \
         fmt fmt-check clippy test doc doc-open deny shellcheck package features \
-        check ci image-site smoke release-yml packages \
+        check ci image-site smoke smoke-packages release-yml packages \
         site site-dev site-sync serve-site clean
 
 help: ## List the targets
@@ -95,7 +95,7 @@ features: ## Build each library feature on its own (needs cargo-hack)
 
 check: fmt-check clippy test doc ## Everything CI's rust job runs
 
-ci: check package features deny shellcheck render compose-config image-site smoke ## Everything CI runs (needs Docker)
+ci: check package features deny shellcheck render compose-config image-site smoke ## Everything CI runs, except smoke-packages (needs Docker)
 
 # --- images ------------------------------------------------------------------
 
@@ -126,16 +126,29 @@ BIN_DIR ?= target/pkg/bin
 VERSION ?= $(shell sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)
 
 release-yml: ## Regenerate dist's release.yml after editing dist-workspace.toml
-	dist generate
+	@# allow-dirty = ["ci"] makes `dist generate` skip release.yml, so drop it
+	@# for this one run and put it back even if generate fails.
+	sed -i.bak '/^allow-dirty = /d' dist-workspace.toml
+	dist generate; rc=$$?; mv dist-workspace.toml.bak dist-workspace.toml; exit $$rc
 	@# dist 0.34.0 writes `uses: $$/...` for local jobs; GitHub needs `./...`.
 	sed -i.bak 's#uses: \$$/.github/workflows/#uses: ./.github/workflows/#' .github/workflows/release.yml
 	rm -f .github/workflows/release.yml.bak
 	@# Plan on pull requests only when the release setup changes.
 	perl -0pi -e 's/^on:\n  pull_request:\n/on:\n  pull_request:\n    paths: [dist-workspace.toml, Cargo.toml, ".github\/workflows\/**"]\n/m' .github/workflows/release.yml
+	@# host uploads artifacts-dist-manifest, then downloads artifacts-* in the
+	@# same job, which can fail with "No artifacts found for ID" (v0.1.0 did).
+	@# Download only the build artifacts and copy the manifest in from disk.
+	perl -0pi -e 's/(name: "Download GitHub Artifacts"\n(?:.*\n)*?\s+pattern: )artifacts-\*/$${1}artifacts-build-*/; s/(\n( +)rm -f artifacts\/\*-dist-manifest\.json\n)/$$1$$2cp dist-manifest.json artifacts\/\n/' .github/workflows/release.yml
 	dist plan >/dev/null
 
 packages: ## Build .rpm/.deb from BIN_DIR/{amd64,arm64}/topnet into target/pkg/out
 	DOCKER=$(DOCKER) sh scripts/package-linux.sh $(VERSION) $(BIN_DIR) target/pkg/out
+
+MUSL_TARGET ?= $(shell uname -m | sed 's/^arm64$$/aarch64/')-unknown-linux-musl
+
+smoke-packages: ## Build the .rpm, .deb and CLI image, and install each from a local test repo (Linux only)
+	$(CARGO) build -p topnet --target $(MUSL_TARGET) $(LOCKED)
+	DOCKER=$(DOCKER) sh scripts/smoke-packages.sh target/$(MUSL_TARGET)/debug/topnet
 
 # --- housekeeping ------------------------------------------------------------
 

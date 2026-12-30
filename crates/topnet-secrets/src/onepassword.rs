@@ -115,7 +115,8 @@ impl SecretResolver for OpResolver {
 mod tests {
     use std::fs;
     use std::os::unix::fs::PermissionsExt;
-    use std::path::PathBuf;
+    use std::path::{Path, PathBuf};
+    use std::sync::OnceLock;
 
     use topnet_core::apply::SecretResolver;
 
@@ -123,8 +124,17 @@ mod tests {
 
     /// A stand-in `op` that answers a few references and fails like `op` does
     /// for anything else.
-    fn fake_op(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("topnet-op-{name}-{}", std::process::id()));
+    ///
+    /// Written once and shared. If each test wrote its own, a process that
+    /// another test starts meanwhile would inherit the open file, and Linux
+    /// refuses to run a file that is open for writing ("text file busy").
+    fn fake_op() -> &'static Path {
+        static OP: OnceLock<PathBuf> = OnceLock::new();
+        OP.get_or_init(write_fake_op)
+    }
+
+    fn write_fake_op() -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("topnet-op-{}", std::process::id()));
         fs::create_dir_all(&dir).unwrap();
         let path = dir.join("op");
         fs::write(
@@ -147,7 +157,7 @@ esac
 
     #[test]
     fn reads_references_with_op() {
-        let op = OpResolver::new().program(fake_op("read"));
+        let op = OpResolver::new().program(fake_op());
         let token = "op://v/app/token".parse().unwrap();
         let secrets = op.resolve(&[token]).unwrap();
         assert_eq!(secrets.values().next().unwrap().expose(), "s3cret");
@@ -159,7 +169,7 @@ esac
 
     #[test]
     fn reports_failures_without_values() {
-        let op = OpResolver::new().program(fake_op("fail"));
+        let op = OpResolver::new().program(fake_op());
         let err = op
             .resolve(&["op://v/app/missing".parse().unwrap()])
             .unwrap_err()

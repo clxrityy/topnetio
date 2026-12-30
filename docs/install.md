@@ -1,8 +1,5 @@
 # Install
 
-The install channels below open with the first release (0.1.0). Until then,
-[build from source](#from-source).
-
 ## macOS and Linux
 
 ```sh
@@ -36,9 +33,16 @@ sudo apt update && sudo apt install topnet
 
 ## With Rust
 
+To download a prebuilt binary:
+
 ```sh
-cargo binstall topnet     # downloads a prebuilt binary
-cargo install topnet      # builds it
+cargo binstall topnet
+```
+
+To build it instead:
+
+```sh
+cargo install topnet
 ```
 
 ## In a container
@@ -47,6 +51,12 @@ The image runs `topnet` with the current directory mounted as the estate:
 
 ```sh
 docker run --rm -v "$PWD:/estate" ghcr.io/clxrityy/topnet validate
+```
+
+`render` writes files, so on Linux run it as yourself:
+
+```sh
+docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/estate" ghcr.io/clxrityy/topnet render
 ```
 
 ## Release files
