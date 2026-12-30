@@ -51,10 +51,9 @@ topnetio.com is plain Markdown in `docs/`, built by `crates/topnet-site`:
   One tagged `render <estate dir> <host>/<file>` inlines what `topnet render`
   writes for that estate, so examples always match the compiler:
 
-  ````md
-  ```render examples/showcase vps1/hbd/compose.yaml
   ```
-  ````
+  render examples/showcase vps1/hbd/compose.yaml
+  ```
 
 - `site/layout.html` is the one page template, and `site/static/` (CSS, logo)
   is copied as is.
