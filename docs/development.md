@@ -10,7 +10,8 @@ make doc-open     # build the API docs with the crate index and open them
 make site         # build topnetio.com from docs/ into target/site
 make site-dev     # build it, then serve it through the production nginx config (Docker)
 make image-site smoke # build the site image and smoke-test it (Docker)
-make ci           # everything CI runs, including cargo-deny and shellcheck
+make ci           # what CI runs, including cargo-deny and shellcheck
+make smoke-packages # build the .rpm, .deb and CLI image, and install each (Linux and Docker)
 make golden       # accept compiler output changes, then review the diff
 ```
 
@@ -73,3 +74,50 @@ container image, `ghcr.io/clxrityy/topnet`.
 GHCR creates a new package as private. After the first image push, make it
 public once on the package's page, under Package settings → Danger Zone →
 Change visibility. The API can't change it.
+
+If one of those two jobs fails, fix the cause on `master`, then run it again
+for the same release:
+
+```sh
+gh workflow run linux-packages.yml -f tag=v0.1.1
+gh workflow run image.yml -f tag=v0.1.1
+```
+
+### The dnf and apt repository
+
+pkg.topnetio.com is a Cloudflare R2 bucket. Until the secrets below exist,
+releases still get `.rpm` and `.deb` files, but unsigned, and the repository
+isn't updated. To set it up, once:
+
+1. In the Cloudflare dashboard, create an R2 bucket, for example `topnet-pkg`.
+   In its settings, add the custom domain `pkg.topnetio.com`, which also
+   creates the DNS record.
+2. Create an R2 API token with Object Read & Write on that bucket only. Keep
+   the access key ID, the secret access key and the S3 endpoint it shows.
+3. Create the signing key in a keyring of its own, and store it. `gpg` asks
+   for a passphrase.
+
+   ```sh
+   export GNUPGHOME="$(mktemp -d)"
+   gpg --quick-gen-key 'topnet packages' rsa4096 sign never
+   gpg --armor --export-secret-keys 'topnet packages' | gh secret set PKG_GPG_PRIVATE_KEY
+   gpg --armor --export-secret-keys 'topnet packages' \
+     | op document create - --file-name topnet.key --title 'topnet package signing key'
+   ```
+
+   Save the passphrase in 1Password too, and check that both are there before
+   you delete that temporary directory. If the key is lost, everyone who
+   installed from the repository has to trust a new one.
+
+4. Set the rest. `gh secret set` prompts for each value:
+
+   ```sh
+   gh secret set PKG_GPG_PASSPHRASE
+   gh secret set R2_ACCESS_KEY_ID
+   gh secret set R2_SECRET_ACCESS_KEY
+   gh secret set R2_ENDPOINT   # https://<account id>.r2.cloudflarestorage.com
+   gh variable set R2_BUCKET --body topnet-pkg
+   ```
+
+The next release publishes there. For a release that is already out, run
+`linux-packages.yml` by hand as above.

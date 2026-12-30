@@ -1,8 +1,5 @@
 # Install
 
-The install channels below open with the first release (0.1.0). Until then,
-[build from source](#from-source).
-
 ## macOS and Linux
 
 ```sh
@@ -47,6 +44,12 @@ The image runs `topnet` with the current directory mounted as the estate:
 
 ```sh
 docker run --rm -v "$PWD:/estate" ghcr.io/clxrityy/topnet validate
+```
+
+`render` writes files, so on Linux run it as yourself:
+
+```sh
+docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/estate" ghcr.io/clxrityy/topnet render
 ```
 
 ## Release files
