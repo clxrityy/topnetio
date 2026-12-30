@@ -9,6 +9,14 @@ on:
         description: dist's release manifest (JSON)
         required: true
         type: string
+  # By hand, for a release that already exists: after a failed run, or once
+  # the secrets are set.
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The release's tag, e.g. v0.1.1 (its image also becomes `latest`)
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -21,8 +29,8 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      TAG: ${{ fromJson(inputs.plan).announcement_tag }}
-      PRERELEASE: ${{ fromJson(inputs.plan).announcement_is_prerelease }}
+      TAG: ${{ fromJson(inputs.plan || '{}').announcement_tag || inputs.tag }}
+      PRERELEASE: ${{ fromJson(inputs.plan || '{}').announcement_is_prerelease || contains(inputs.tag, '-') }}
     steps:
       - uses: actions/checkout@v6
         with:

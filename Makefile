@@ -18,7 +18,7 @@ LOCKED := --locked
 .DEFAULT_GOAL := help
 .PHONY: help build release run install validate render compose-config golden \
         fmt fmt-check clippy test doc doc-open deny shellcheck package features \
-        check ci image-site smoke release-yml packages \
+        check ci image-site smoke smoke-packages release-yml packages \
         site site-dev site-sync serve-site clean
 
 help: ## List the targets
@@ -95,7 +95,7 @@ features: ## Build each library feature on its own (needs cargo-hack)
 
 check: fmt-check clippy test doc ## Everything CI's rust job runs
 
-ci: check package features deny shellcheck render compose-config image-site smoke ## Everything CI runs (needs Docker)
+ci: check package features deny shellcheck render compose-config image-site smoke ## Everything CI runs, except smoke-packages (needs Docker)
 
 # --- images ------------------------------------------------------------------
 
@@ -143,6 +143,12 @@ release-yml: ## Regenerate dist's release.yml after editing dist-workspace.toml
 
 packages: ## Build .rpm/.deb from BIN_DIR/{amd64,arm64}/topnet into target/pkg/out
 	DOCKER=$(DOCKER) sh scripts/package-linux.sh $(VERSION) $(BIN_DIR) target/pkg/out
+
+MUSL_TARGET ?= $(shell uname -m | sed 's/^arm64$$/aarch64/')-unknown-linux-musl
+
+smoke-packages: ## Build the .rpm, .deb and CLI image, and install each from a local test repo (Linux only)
+	$(CARGO) build -p topnet --target $(MUSL_TARGET) $(LOCKED)
+	DOCKER=$(DOCKER) sh scripts/smoke-packages.sh target/$(MUSL_TARGET)/debug/topnet
 
 # --- housekeeping ------------------------------------------------------------
 
