@@ -17,3 +17,7 @@ updates:
     groups:
       actions:
         patterns: ["*"]
+    ignore:
+      # Its tags are Rust versions, and Dependabot has proposed one that doesn't
+      # exist. Bump it by hand, together with rust-toolchain.toml.
+      - dependency-name: dtolnay/rust-toolchain
