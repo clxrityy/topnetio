@@ -33,9 +33,16 @@ sudo apt update && sudo apt install topnet
 
 ## With Rust
 
+To download a prebuilt binary:
+
 ```sh
-cargo binstall topnet     # downloads a prebuilt binary
-cargo install topnet      # builds it
+cargo binstall topnet
+```
+
+To build it instead:
+
+```sh
+cargo install topnet
 ```
 
 ## In a container
